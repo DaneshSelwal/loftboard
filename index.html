@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loftboard</title>
+<meta name="description" content="A whiteboard for detailed diagrams and clear explanations.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="board"></canvas>
+<canvas id="overlay" aria-label="Drawing board"></canvas>
+<div id="editor-layer"></div>
+
+<div id="welcome" hidden>
+  <p class="lead">Pick a tool and drag on the board.</p>
+  <p><kbd>R</kbd> box <kbd>A</kbd> arrow <kbd>P</kbd> pen <kbd>T</kbd> text</p>
+  <button class="btn" id="sample-btn">Open the sample board</button>
+</div>
+
+<header id="top-left"></header>
+<div id="top-right"></div>
+<nav id="rail" aria-label="Tools"></nav>
+<aside id="inspector" class="inspector" aria-label="Style" hidden></aside>
+<div id="history" class="chip"></div>
+<div id="zoom" class="chip"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="js/core.js"></script>
+<script src="js/shapes.js"></script>
+<script src="js/store.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/files.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

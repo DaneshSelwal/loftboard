@@ -1,0 +1,52 @@
+/* Loftboard icons, drawn for this project on a 20 x 20 grid. */
+(function () {
+  'use strict';
+  const LB = window.LB;
+  const I = (LB.ICONS = {
+    select: '<path d="M5 3.2 15.6 9l-4.7 1.5L8.6 15z"/>',
+    hand: '<path d="M6.2 10.5V5.6a1.2 1.2 0 0 1 2.4 0V4.2a1.2 1.2 0 0 1 2.4 0v1a1.2 1.2 0 0 1 2.4 0v1.6a1.1 1.1 0 0 1 2.2 0v4.9c0 3-2 5.1-4.8 5.1-2.3 0-3.5-1-4.6-2.9L3.9 10.8c-.6-1.2 1-2.1 1.8-1.1z"/>',
+    rect: '<rect x="3" y="5" width="14" height="10" rx="1.8"/>',
+    ellipse: '<ellipse cx="10" cy="10" rx="7.3" ry="5.6"/>',
+    diamond: '<path d="M10 3 17 10l-7 7-7-7z"/>',
+    arrow: '<path d="M4 16 16 4M9 4h7v7"/>',
+    line: '<path d="M4 16 16 4"/>',
+    pen: '<path d="M3.5 16.5 4.6 12.6 13.4 3.8a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3L7.4 15.4zM12 5.2l2.8 2.8"/>',
+    text: '<path d="M4 6.2V4h12v2.2M10 4v12M7.7 16h4.6"/>',
+    eraser: '<path d="m3.6 12.2 7.6-7.7a1.5 1.5 0 0 1 2.1 0l3.1 3.1a1.5 1.5 0 0 1 0 2.1L10 16H7.2l-3.6-2.3a1.1 1.1 0 0 1 0-1.5zM7.6 8.2l5.1 5M9.6 16h7"/>',
+    undo: '<path d="M7.5 4 3.8 7.6l3.7 3.6M4 7.6h7.4a4.4 4.4 0 0 1 0 8.8H7"/>',
+    redo: '<path d="m12.5 4 3.7 3.6-3.7 3.6M16 7.6H8.6a4.4 4.4 0 0 0 0 8.8H13"/>',
+    plus: '<path d="M10 4.5v11M4.5 10h11"/>', minus: '<path d="M4.5 10h11"/>',
+    fit: '<path d="M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13"/><rect x="7" y="7.5" width="6" height="5" rx="1"/>',
+    menu: '<path d="M3.5 5.8h13M3.5 10h13M3.5 14.2h13"/>',
+    sun: '<circle cx="10" cy="10" r="3.3"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7 6 6M14 14l1.3 1.3M4.7 15.3 6 14M14 6l1.3-1.3"/>',
+    moon: '<path d="M16.2 11.8A6.8 6.8 0 0 1 8.2 3.8a6.8 6.8 0 1 0 8 8z"/>',
+    help: '<circle cx="10" cy="10" r="7"/><path d="M7.9 8a2.1 2.1 0 1 1 3.1 1.9c-.7.4-1 .8-1 1.6M10 14v.1"/>',
+    export: '<path d="M10 12.5V3.2M6.6 6.4 10 3l3.4 3.4M4 11.5v3.3c0 1 .7 1.7 1.7 1.7h8.6c1 0 1.7-.7 1.7-1.7v-3.3"/>',
+    open: '<path d="M3 15.2V5.4c0-.8.6-1.4 1.4-1.4h3l1.8 2h5.4c.8 0 1.4.6 1.4 1.4v1M3 15.2 5 9.6c.2-.5.7-.9 1.3-.9h10.2c.6 0 1 .6.8 1.1l-1.7 5c-.2.6-.7.9-1.3.9H3.6c-.4 0-.6-.2-.6-.5z"/>',
+    save: '<path d="M4 4.8c0-.7.6-1.3 1.3-1.3h7.8L16.5 7v8.2c0 .7-.6 1.3-1.3 1.3H5.3c-.7 0-1.3-.6-1.3-1.3zM7 3.7v3.6h5V3.7M6.8 16.3v-4.8h6.4v4.8"/>',
+    new: '<path d="M11.5 3H6.2C5.5 3 5 3.5 5 4.2v11.6c0 .7.5 1.2 1.2 1.2h7.6c.7 0 1.2-.5 1.2-1.2V6.5zM11.3 3.2v3.5H15"/>',
+    copy: '<rect x="7" y="7" width="9.5" height="9.5" rx="1.6"/><path d="M13 7V5.1c0-.9-.7-1.6-1.6-1.6H5.1c-.9 0-1.6.7-1.6 1.6v6.3c0 .9.7 1.6 1.6 1.6H7"/>',
+    trash: '<path d="M4 5.8h12M8 5.6V3.8h4v1.8M5.4 5.8l.7 9.6c0 .7.6 1.1 1.2 1.1h5.4c.6 0 1.2-.4 1.2-1.1l.7-9.6M8.5 9v4.5M11.5 9v4.5"/>',
+    lock: '<rect x="4.5" y="9" width="11" height="7.5" rx="1.6"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
+    unlock: '<rect x="4.5" y="9" width="11" height="7.5" rx="1.6"/><path d="M7 9V6.5a3 3 0 0 1 5.8-1"/>',
+    front: '<rect x="7.5" y="7.5" width="9" height="9" rx="1.4" fill="currentColor" stroke="none"/><path d="M5 12.5c-.9 0-1.5-.6-1.5-1.5V5c0-.9.6-1.5 1.5-1.5h6c.9 0 1.5.6 1.5 1.5"/>',
+    back: '<path d="M7 3.5h4.5c.7 0 1.2.5 1.2 1.2v2.8H9A1.5 1.5 0 0 0 7.5 9v3.7H4.7c-.7 0-1.2-.5-1.2-1.2V4.7c0-.7.5-1.2 1.2-1.2z" fill="currentColor" stroke="none"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.4"/>',
+    up: '<path d="M10 16V5M5.5 9 10 4.5 14.5 9"/>', down: '<path d="M10 4v11M5.5 11l4.5 4.5 4.5-4.5"/>',
+    left: '<path d="M4 5.5h12M4 10h7M4 14.5h10"/>', center: '<path d="M4 5.5h12M6.5 10h7M5 14.5h10"/>', right: '<path d="M4 5.5h12M9 10h7M6 14.5h10"/>',
+    vtop: '<path d="M4 3.8h12M10 16.5V7.5M7 10.3l3-3 3 3"/>', vmiddle: '<path d="M4 10h12M10 2.8v4.4M8 5.6l2 1.9 2-1.9M10 17.2v-4.4M8 14.4l2-1.9 2 1.9"/>', vbottom: '<path d="M4 16.2h12M10 3.5v9M7 9.7l3 3 3-3"/>',
+    fsolid: '<rect x="3.5" y="3.5" width="13" height="13" rx="2" fill="currentColor"/>',
+    fhatch: '<rect x="3.5" y="3.5" width="13" height="13" rx="2"/><path d="M4 11 11 4M4.5 15.5l11-11M9 16l7-7"/>',
+    fcross: '<rect x="3.5" y="3.5" width="13" height="13" rx="2"/><path d="M4 11 11 4M4.5 15.5l11-11M9 16l7-7M9 4l7 7M4.5 4.5l11 11M4 9l7 7"/>',
+    w1: '<path d="M3.5 10h13" stroke-width="1.2"/>', w2: '<path d="M3.5 10h13" stroke-width="2.4"/>', w4: '<path d="M3.5 10h13" stroke-width="4"/>', w8: '<path d="M4.5 10h11" stroke-width="6.5"/>',
+    solid: '<path d="M3 10h14" stroke-width="2"/>', dashed: '<path d="M3 10h3.6M8.2 10h3.6M13.4 10H17" stroke-width="2"/>', dotted: '<path d="M3.5 10h.1M7.8 10h.1M12.1 10h.1M16.4 10h.1" stroke-width="2.4"/>',
+    crisp: '<path d="M3 13 17 7"/>', relaxed: '<path d="M3 13c4-3 9-2.5 14-6"/>', rough: '<path d="M3 13.4c4-3.4 9-2.5 14-6.2M3.4 11.8c5-1 8-3.5 13.4-3.6"/>',
+    sharp: '<path d="M4 16V4h12"/>', round: '<path d="M4 16v-6a6 6 0 0 1 6-6h6"/>',
+    straight: '<path d="M4 15 16 5"/>', curve: '<path d="M3.5 15.5C9 15.5 11 4.5 16.5 4.5"/>', elbow: '<path d="M3.5 15.5H10v-11h6.5"/>',
+    bold: '<path d="M6 4h4.6a3 3 0 0 1 0 6H6zM6 10h5.4a3 3 0 0 1 0 6H6z" stroke-width="2"/>',
+    more: '<path d="M5 10h.1M10 10h.1M15 10h.1" stroke-width="2.6"/>', check: '<path d="m4.5 10.5 3.6 3.6 7.4-8"/>', close: '<path d="m5 5 10 10M15 5 5 15"/>',
+    grid: '<path d="M3.5 7.5h13M3.5 12.5h13M7.5 3.5v13M12.5 3.5v13"/>', image: '<rect x="3" y="4" width="14" height="12" rx="1.6"/><circle cx="7.3" cy="8" r="1.3"/><path d="m3.5 14 4-3.6 2.8 2.4 3-3.2 3.4 3.6"/>',
+    keep: '<path d="M7 3.5h6l-.8 5.2 2.8 2.6H5l2.8-2.6zM10 11.3v5.2"/>', style: '<path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.3-1.7-.4-1.2.3-2.1 1.5-2.1h1.5c1.6 0 2.7-1 2.7-2.9C17 6 14 3 10 3z"/><path d="M6.6 9.6v.1M9 6.5v.1M12.8 7.2v.1" stroke-width="2"/>',
+  });
+  LB.icon = (name) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[name] || ''}</svg>`;
+  LB.LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="M4 24C10 24 10 9 17 9s6 9 11 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="4.6" cy="24" r="3" fill="#F0B93A"/><circle cx="17" cy="9" r="3" fill="#F0B93A"/><circle cx="27.4" cy="18" r="3" fill="#F0B93A"/></svg>';
+})();

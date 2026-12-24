@@ -12,8 +12,8 @@ public release.)
 
 | Stage | What it gives you | State |
 |---|---|---|
-| 1 | The drawing board | In progress |
-| 2 | Smart diagrams | Not started |
+| 1 | The drawing board | Done |
+| 2 | Smart diagrams | In progress |
 | 3 | Explaining and presenting | Not started |
 | 4 | Speed: text to diagram, templates, command search | Not started |
 | 5 | Many boards, offline app, import and export | Not started |
@@ -60,17 +60,17 @@ js/main.js        starts everything
 ## Stage 1: the drawing board
 
 **Features**
-- [ ] Endless canvas: pan, zoom, zoom to fit, touch pinch
-- [ ] Tools: select, hand, rectangle, ellipse, diamond, arrow, line, pen, text, eraser
-- [ ] Text inside shapes, with wrapping, and free text anywhere
-- [ ] Pen strokes that change width with speed or real pen pressure
-- [ ] Select, multi-select, move, resize, rotate, duplicate, reorder, nudge
-- [ ] Bend lines by dragging their points
-- [ ] Style panel: line and fill colour, fill pattern, thickness, dashes, hand-drawn level, corners, arrowheads, fonts, opacity
-- [ ] Undo and redo, copy, cut and paste
-- [ ] Autosave in the browser, save to and open from a `.loft` file
-- [ ] Export PNG and SVG, copy as PNG
-- [ ] Light and dark theme, shortcuts, shortcut list, right-click menu, sample board
+- [x] Endless canvas: pan, zoom, zoom to fit, touch pinch
+- [x] Tools: select, hand, rectangle, ellipse, diamond, arrow, line, pen, text, eraser
+- [x] Text inside shapes, with wrapping, and free text anywhere
+- [x] Pen strokes that change width with speed or real pen pressure
+- [x] Select, multi-select, move, resize, rotate, duplicate, reorder, nudge
+- [x] Bend lines by dragging their points
+- [x] Style panel: line and fill colour, fill pattern, thickness, dashes, hand-drawn level, corners, arrowheads, fonts, opacity
+- [x] Undo and redo, copy, cut and paste
+- [x] Autosave in the browser, save to and open from a `.loft` file
+- [x] Export PNG and SVG, copy as PNG
+- [x] Light and dark theme, shortcuts, shortcut list, right-click menu, sample board
 
 **Done when**
 - A flowchart with labels can be drawn from an empty board using only the mouse, and again using shortcuts.
@@ -164,6 +164,21 @@ js/main.js        starts everything
 - Two people can edit one board, lose connection, reconnect, and lose nothing.
 - A newcomer can run and change the project using only the README.
 
+## Choices made along the way
+
+The owner asked for work to continue without questions, so these were decided and noted here.
+
+- **How checks are done.** The Chrome extension cannot open `file://` pages, so checks use a small
+  local address (`127.0.0.1`) served by the Python already on the Mac. It is only for checking.
+- **Label colour.** Text in shapes is dark by default, not the line colour, because it reads better.
+- **Export starts on the whole board**, even when something is selected.
+
+## Not checked yet
+
+- Two-finger pinch and pen pressure: no touch screen or pen was available.
+- Double-clicking `index.html` (`file://`), Safari and Firefox: checks so far are in Chrome at a local address.
+
 ## Log
 
 - 2026-12-24: plan written, stage 1 started.
+- 2026-12-24: stage 1 finished. Checked in Chrome: drawing, labels, undo and redo of every step, reload, exports.
