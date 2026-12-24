@@ -113,7 +113,7 @@
   R.handles = () => {
     if (S.tool !== 'select' || LB.isEditing()) return [];
     const f = R.frameBox();
-    if (!f || S.selected().some((e) => e.locked)) return [];
+    if (!f || S.selected().some((e) => e.locked) || (f.el && f.el.type === 'comment')) return [];
     const el = f.el, out = [];
     if (el && el.type === 'line') {
       const pts = LB.absPoints(el);
@@ -165,7 +165,7 @@
     ctx.lineWidth = 1.25; ctx.strokeStyle = mark;
     const sel = S.selected(), f = R.frameBox();
     if (sel.length > 1) { ctx.globalAlpha = 0.55; sel.slice(0, 400).forEach((e) => traceItem(ctx, e)); ctx.globalAlpha = 1; }
-    if (f && !(f.el && f.el.type === 'line')) {
+    if (f && !(f.el && (f.el.type === 'line' || f.el.type === 'comment'))) {
       const m = 6 / S.view.z, c = [f.x + f.w / 2, f.y + f.h / 2];
       const pts = [[f.x - m, f.y - m], [f.x + f.w + m, f.y - m], [f.x + f.w + m, f.y + f.h + m], [f.x - m, f.y + f.h + m]].map((p) => R.toScreen(LB.rotAbout(p, c, f.angle)));
       if (sel.some((e) => e.locked)) ctx.setLineDash([4, 4]);

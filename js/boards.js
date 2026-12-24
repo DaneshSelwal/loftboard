@@ -46,7 +46,7 @@
     }
   };
   B.restore = async (id) => { const r = await D.get('boards', id); delete r.binned; await D.put('boards', r); };
-  B.remove = async (id) => { for (const v of await D.versionsOf(id)) await D.del('versions', v.key); await D.del('boards', id); await B.sweep(); };
+  B.remove = async (id) => { for (const v of await D.versionsOf(id)) await D.del('versions', v.key); await D.del('boards', id); await D.del('extras', 'sync:' + id); await B.sweep(); };
   /** Forget pictures that no board, version or saved piece uses any more. */
   B.sweep = async () => {
     const used = new Set([...S.assets.keys()]);

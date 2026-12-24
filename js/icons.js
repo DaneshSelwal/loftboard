@@ -66,6 +66,7 @@
     icons: '<circle cx="6.200" cy="6.200" r="2.900"/><path d="M14 3.300 17 9h-6zM3.500 11.500h5.400v5.400H3.500zM14 11.300l.9 1.900 2.100.3-1.500 1.500.4 2-1.900-1-1.900 1 .4-2-1.500-1.500 2.100-.3z"/>',
     search: '<circle cx="9" cy="9" r="5"/><path d="m12.800 12.800 4 4"/>', find: '<path d="M3 5h9M3 9h5M3 13h4"/><circle cx="12.500" cy="12" r="3.200"/><path d="m15 14.500 2.300 2.300"/>',
     boards: '<rect x="3" y="3.500" width="6" height="5.500" rx="1.200"/><rect x="11" y="3.500" width="6" height="5.500" rx="1.200"/><rect x="3" y="11.500" width="6" height="5" rx="1.200"/><rect x="11" y="11.500" width="6" height="5" rx="1.200"/>', clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4.300l2.800 1.700"/>',
+    people: '<circle cx="7.500" cy="7" r="2.800"/><path d="M2.500 16c.2-3.200 2.200-4.800 5-4.800s4.800 1.600 5 4.800M13 4.500a2.700 2.700 0 0 1 0 5M14.500 11.500c1.800.5 2.900 2 3 4.500"/>', comment: '<path d="M10 3.500a6.500 6.500 0 1 1-6.500 6.500v6.500H10M7.300 9h5.400M7.300 11.800h3.500"/>',
     keep: '<path d="M7 3.5h6l-.8 5.2 2.8 2.6H5l2.8-2.6zM10 11.3v5.2"/>', style: '<path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.3-1.7-.4-1.2.3-2.1 1.5-2.1h1.5c1.6 0 2.7-1 2.7-2.9C17 6 14 3 10 3z"/><path d="M6.6 9.6v.1M9 6.5v.1M12.8 7.2v.1" stroke-width="2"/>',
   });
   LB.icon = (name) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[name] || ''}</svg>`;

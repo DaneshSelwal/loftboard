@@ -10,9 +10,10 @@
   S.ready = true;
   // A view link opens as a new board, so it never replaces your own work.
   if (location.hash.startsWith('#board=')) {
-    try { const shared = await LB.files.readLink(location.hash); history.replaceState(null, '', location.pathname + location.search); await LB.files.openDoc(shared); }
+    try { const shared = await LB.files.readLink(location.hash); location.hash = ''; await LB.files.openDoc(shared); }
     catch (e) { LB.emit('toast', { text: 'This link is damaged or incomplete, so the board could not be opened.', bad: true }); }
   }
+  if (location.hash.startsWith('#join=')) { const code = location.hash.slice(6); location.hash = ''; LB.live.dialog(code); }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   LB.emit('ready'); LB.emit('sel');
 })();

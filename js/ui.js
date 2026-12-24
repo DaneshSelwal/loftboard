@@ -171,7 +171,7 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['boards', 'new', 'open', 'save', 'export', 'versions', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
+  UI.MAIN = ['boards', 'new', 'open', 'save', 'export', 'versions', 'together', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
   UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'join', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
@@ -230,7 +230,7 @@
 
   // ---- toolbar ----
   UI.RAIL = [['select', 'hand'], ['rect', 'ellipse', 'diamond'], ['arrow', 'line'], ['pen', 'marker', 'eraser'], ['text', 'sticky']];
-  UI.INSERT = ['text-diagram', 'mind-map', 'templates', 'icons', '-', 'tool-callout', 'tool-badge', 'add-table', 'add-code', 'add-picture', '-', 'tool-frame', 'tool-laser', 'tool-spotlight'];
+  UI.INSERT = ['text-diagram', 'mind-map', 'templates', 'icons', '-', 'tool-callout', 'tool-badge', 'add-table', 'add-code', 'add-picture', '-', 'tool-comment', 'tool-frame', 'tool-laser', 'tool-spotlight'];
   UI.railExtras = []; // functions returning extra buttons
   const basic = (t) => t === 'rect' || t === 'ellipse' || t === 'diamond';
   UI.shapeGrid = (label, value, set) => h('div', { class: 'shapes', role: 'group', 'aria-label': label }, LB.SHAPE_LIST.map((t) => {
@@ -272,7 +272,7 @@
     LB.emit('rail');
   }
   UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 330, b); } }); return b; });
-  UI.topLeft = [() => h('button', { class: 'plain', 'data-tip': tipFor(C.boards), 'aria-label': 'Boards', icon: 'boards', onclick: () => LB.run('boards') })]; UI.topRight = [];
+  UI.topLeft = [() => h('button', { class: 'plain', 'data-tip': tipFor(C.boards), 'aria-label': 'Boards', icon: 'boards', onclick: () => LB.run('boards') })]; UI.topRight = [() => h('div', { id: 'people' }), () => UI.button('together')];
   function bars() {
     const main = h('button', { class: 'brand', 'aria-label': 'Main menu', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => { const b = main.getBoundingClientRect(); UI.openMenu(UI.MAIN, b.left, b.bottom + 6, main); } });
     main.innerHTML = LB.LOGO + '<span>Loftboard</span>' + LB.icon('menu');
@@ -348,7 +348,7 @@
     const box = $('inspector');
     if (busy && !force) return;
     const els = targets(), show = els.length || (S.tool !== 'select' && UI.toolStyled(S.tool)) || (!els.length && S.sel.size);
-    if (!show || R.presenting) { box.hidden = true; drawn = ''; return; }
+    if (!show || R.presenting || (els.length && els.every((e) => e.type === 'comment'))) { box.hidden = true; drawn = ''; return; }
     const src = els.length ? els : [LB.make(LB.SHAPES[S.tool] ? S.tool : { pen: 'draw', marker: 'draw', arrow: 'line' }[S.tool] || (S.tool === 'select' ? 'rect' : LB.SHAPES[S.tool] || S.tool === 'text' || S.tool === 'line' ? S.tool : 'rect'), S.tool === 'arrow' ? { startHead: S.style.startHead, endHead: S.style.endHead } : {})];
     const get = (k) => { const v = src.map((e) => e[k]).filter((x) => x !== undefined); return v.every((x) => x === v[0]) ? v[0] : null; };
     const kinds = new Set(els.length ? els.map(kind) : [toolKind()]), has = (...k) => k.some((x) => kinds.has(x));

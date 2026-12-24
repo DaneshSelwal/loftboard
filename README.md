@@ -7,7 +7,17 @@ freehand sketches. Your boards stay on your own computer.
 
 Double-click `index.html`. There is nothing to install.
 
-Press `?` in the app for every shortcut. The roadmap is in [PLAN.md](PLAN.md).
+- [How to use it](docs/GUIDE.md)
+- [Roadmap and what is done](PLAN.md)
+- [How to help build it](CONTRIBUTING.md)
+
+## What it does
+
+- Hand-drawn or crisp shapes, arrows that stay attached, labels, groups, guides, dark mode
+- Text to diagram, Mermaid flowcharts, automatic layout, mind maps, templates, icons
+- Sticky notes, callouts, tables, code, pictures, frames as slides with full-screen presenting
+- Many boards, earlier versions, offline use, PNG, SVG, PDF and web page export, `.excalidraw` import
+- Live editing and comments, directly between two browsers with no server
 
 ## Licence and credits
 

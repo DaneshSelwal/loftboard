@@ -17,7 +17,7 @@ public release.)
 | 3 | Explaining and presenting | Done |
 | 4 | Speed: text to diagram, templates, command search | Done |
 | 5 | Many boards, offline app, import and export | Done, except bundled fonts |
-| 6 | Working together and public release | In progress |
+| 6 | Working together and public release | Working together done; public release waiting for the owner |
 
 ## Working rules
 
@@ -63,6 +63,10 @@ js/boards.js      board list, bin, earlier versions
 js/formats.js     PDF, reopenable PNG and SVG, web page, links, .excalidraw import
 js/access.js      working without a mouse
 sw.js             offline support
+js/live.js        live editing and merging
+js/comments.js    comment pins
+tests/            checks that run in the browser
+docs/GUIDE.md     how to use it
 js/connect.js     attached arrows, routes, adding the next step
 js/arrange.js     guides, align, groups, lock
 js/icons.js       icons
@@ -167,13 +171,17 @@ js/main.js        starts everything
 ## Stage 6: together and public
 
 **Features**
-- [ ] Live editing with other people, with named cursors
-- [ ] Share by link, view-only or editable, encrypted so the server cannot read boards
-- [ ] Comments
-- [ ] Automated tests, contributor guide, user guide
-- [ ] Public repository and hosted version
+- [x] Live editing with other people, with named pointers
+- [x] Invites that allow editing or only looking
+- [x] The same board open in two tabs stays in step
+- [x] Comments with resolve and reopen
+- [x] Links that carry a copy of the board. The board sits in the part of the address that browsers do not send to servers
+- [x] Checks that run in the browser (`tests/index.html`), contributor guide, user guide
+- [ ] **Waiting for the owner:** live editing between different networks (needs a small server)
+- [ ] **Waiting for the owner:** public repository and hosted version
 
-**Tech:** needs a small server and most likely Yjs (MIT) for merging edits. Both need the owner's approval first.
+**Tech:** browsers connect directly (WebRTC) using an invite and a reply that people send each other.
+Changes merge item by item with Loftboard's own small clock-based code, so Yjs was not needed.
 
 **Done when**
 - Two people can edit one board, lose connection, reconnect, and lose nothing.
@@ -197,19 +205,27 @@ The owner asked for work to continue without questions, so these were decided an
 - **PDF pages are pictures inside**, up to 3,600 pixels on the long side. Real text in the PDF would need bundled fonts.
 - **A reopenable PNG or SVG is off by default**, because it hides the board's data inside the file.
 - **Very full boards** move as one finished picture while you pan or zoom, then redraw sharply when you stop.
+- **No server for live editing.** People swap an invite and a reply in any chat. This keeps boards private, but both computers must be on the same network for now.
+- **If two people change the same item at the same moment, the later change wins** for that whole item. Changes to different items always both stay.
+- **Somebody invited only to look follows the owner's copy.** If they had their own changes, an earlier version is kept first.
 
 ## Waiting for the owner
 
 These need a download, a package, a server or a public step, so they were left out on purpose.
 
 - **Bundled fonts.** Needs font files with open licences to be downloaded. Until then Loftboard uses fonts already on each computer, so a board can look slightly different on Windows.
+- **Live editing between different networks.** Needs a small connection server, which costs a little to run and is a public step.
+- **Name check.** "Loftboard" has not been checked for trademarks. Do this before publishing.
 - **GitHub repository and hosted version.** View links and installing as an app work best once the app is on a web address.
 
 ## Not checked yet
 
-- Real full screen while presenting: the check browser does not allow it, so slides were checked inside the window.
+- Double-clicking `index.html`. The Chrome extension cannot open such pages, so all checks used a local address. The app is written to work both ways.
+- Safari, Firefox and Windows.
 - Two-finger pinch and pen pressure: no touch screen or pen was available.
-- Double-clicking `index.html` (`file://`), Safari and Firefox: checks so far are in Chrome at a local address.
+- Real full screen while presenting, and the system's own save, open and copy windows.
+- Live editing between two real computers. It was checked between two separate browser stores on one Mac.
+- Live editing with three or more people.
 
 ## Log
 
@@ -219,3 +235,4 @@ These need a download, a package, a server or a public step, so they were left o
 - 2026-12-24: stage 3 finished. Checked in Chrome: five slides with arrow keys; ten photos saved, reloaded and exported; table cells with Tab; notes, callouts, code.
 - 2026-12-24: stage 4 finished. Checked in Chrome: 11 lines of text became a flowchart with no overlaps and no arrow through a shape; tidy up on a scrambled chart; mind map by keyboard only; saved pieces; no two commands share a shortcut.
 - 2026-12-24: stage 5 finished except bundled fonts. Checked in Chrome: PNG, SVG, link and `.excalidraw` files read back correctly; PDF structure; bin and restore; 5,000 items at 60 frames a second (worst frame 56 ms); a small flowchart with no mouse; reload with the server off.
+- 2026-12-24: stage 6 built as far as it can go without a server or a public step. Checked in Chrome: edits from both sides, undo that leaves other people's work alone, work done while apart merged after rejoining, look-only invites enforced, comments kept out of exports. All 19 browser checks pass.

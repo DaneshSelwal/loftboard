@@ -49,6 +49,17 @@
   };
   /** Throw away changes made since the last commit. */
   S.revert = () => S.set(base.els, []);
+  S.revertTo = (els) => { S.els = els; base = { els, sel: [] }; S.sel = new Set(); LB.emit('els'); LB.emit('sel'); };
+  /** Bring in changes from somebody else without making them part of this person's undo. */
+  S.takeRemote = (patch) => {
+    const settled = S.els === base.els, sel = [...S.sel];
+    if (undo.length > 80) undo = undo.slice(-80);
+    undo = undo.map((s) => ({ ...s, els: patch(s.els) })); redo = redo.map((s) => ({ ...s, els: patch(s.els) }));
+    if (!settled) base = { ...base, els: patch(base.els) };
+    S.set(patch(S.els));
+    if (settled) base = { ...base, els: S.els };
+    if (sel.some((id) => !S.get(id))) S.select(sel.filter((id) => S.get(id)));
+  };
   const jump = (from, to) => {
     if (!from.length) return;
     to.push({ els: S.els, sel: [...S.sel] });
@@ -164,7 +175,7 @@
   };
   S.saveSoon = () => { if (!S.ready) return; clearTimeout(timer); timer = setTimeout(S.saveNow, 400); };
   S.savePrefs = () => {
-    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid, uiScale: S.uiScale })); } catch (e) { /* storage is off */ }
+    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid, uiScale: S.uiScale, who: S.who })); } catch (e) { /* storage is off */ }
   };
   S.loadPrefs = () => {
     let p = {};
@@ -172,6 +183,7 @@
     S.theme = p.theme === 'dark' || p.theme === 'light' ? p.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const st = p.style || {};
     for (const k in DEFAULT_STYLE) if (typeof st[k] === typeof DEFAULT_STYLE[k]) S.style[k] = st[k];
+    S.who = typeof p.who === 'string' ? p.who.slice(0, 40) : '';
     S.lock = !!p.lock; S.snapGrid = !!p.snapGrid; S.uiScale = [1, 1.15, 1.3].includes(p.uiScale) ? p.uiScale : 1;
   };
   LB.on('els', S.saveSoon); LB.on('view', S.saveSoon); LB.on('doc', S.saveSoon);
