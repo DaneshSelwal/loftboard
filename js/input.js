@@ -243,17 +243,20 @@
     };
   }
   /** Drag for a two-point line. Click, click, click for a line with corners. */
-  function drawLine(e, arrow) {
+  function drawLine(e, arrow, port) {
     const start = S.els, bind = (p, el, ev) => (LB.bindAt ? LB.bindAt(p, el, ev) : null);
-    const el = LB.make('line', arrow ? { startHead: S.style.startHead, endHead: S.style.endHead } : { route: S.style.route === 'elbow' ? 'straight' : S.style.route });
-    const from = arrow ? bind(pt(e), el, e) : null;
+    const el = LB.make('line', port ? { startHead: 'none', endHead: S.style.endHead === 'none' ? 'arrow' : S.style.endHead, route: S.style.route === 'straight' ? 'elbow' : S.style.route } : arrow ? { startHead: S.style.startHead, endHead: S.style.endHead } : { route: S.style.route === 'elbow' ? 'straight' : S.style.route });
+    const from = port || (arrow ? bind(pt(e), el, e) : null);
     let fixed = [pt(e)], multi = false, x0 = e.clientX, y0 = e.clientY, shown = false;
+    let hit = null;
     const show = (tip, ev, last) => {
       const prev = fixed[fixed.length - 1];
       if (ev && ev.shiftKey) tip = snapAngle(prev, tip);
       const pts = tip ? fixed.concat([tip]) : fixed;
       if (pts.length < 2) return;
-      const out = LB.withPoints(el, pts), to = arrow && tip && ev ? bind(tip, el, ev) : last;
+      const out = LB.withPoints(el, pts); let to = arrow && tip && ev ? bind(tip, el, ev) : last;
+      if (to && from && to.id === from.id && pts.length < 3) to = null;
+      hit = to;
       if (from) out.from = from;
       if (to) out.to = to;
       R.dropOn = to ? to.id : from && !shown ? from.id : null;
@@ -275,7 +278,10 @@
       up(ev) {
         if (multi) return;
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) { multi = true; action = this; LB.emit('tool'); return; }
-        fixed.push(pt(ev)); R.dropOn = null; S.commit(); doneTool(); R.redrawTop();
+        fixed.push(pt(ev)); R.dropOn = null;
+        if (port && !hit && LB.dropNew) LB.dropNew(el.id, pt(ev));
+        S.commit(); doneTool(); R.redrawTop();
+        if (port && !hit && S.sel.size === 1 && LB.canEdit(S.selected()[0])) LB.editor.open([...S.sel][0]);
       },
       down(ev) {
         let p = pt(ev);
@@ -290,6 +296,20 @@
       cancel() { R.dropOn = null; S.set(start, []); },
     };
   }
+  /** A press on one of the round buttons beside a shape: click adds the next step, drag pulls out an arrow. */
+  function growOrPull(e, spot) {
+    const id = [...S.sel][0], b = { n: [0.5, 0], e: [1, 0.5], s: [0.5, 1], w: [0, 0.5] }[spot.side];
+    let pull = null;
+    return {
+      move(ev) {
+        if (!pull && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) pull = drawLine(e, true, { id, ax: b[0], ay: b[1] });
+        if (pull) pull.move(ev);
+      },
+      up(ev) { if (pull) pull.up(ev); else LB.grow(id, spot.side); },
+      cancel() { if (pull) pull.cancel(); },
+    };
+  }
+  const growAt = (e) => { const g = R.growSpots ? R.growSpots().find((s) => Math.hypot(s.x - e.clientX, s.y - e.clientY) < (e.pointerType === 'touch' ? 18 : 12)) : null; return g || null; };
   function pen(e, more) {
     const start = S.els, real = e.pointerType === 'pen', pts = [], o = pt(e);
     const el = LB.make('draw', { x: o[0], y: o[1], pressure: real, ...more });
@@ -350,6 +370,8 @@
     select(e) {
       const h = handleAt(e);
       if (h) return h.id === 'size' ? resize(e, h) : h.id === 'rotate' ? rotate(e) : dragPoint(e, h);
+      const g = growAt(e);
+      if (g) return growOrPull(e, g);
       const hit = LB.pick(pt(e));
       if (hit && (hit.strong || S.sel.has(hit.el.id))) return move(e, hit.el);
       // Drag anywhere inside a multi-selection to move it.
@@ -413,6 +435,8 @@
   };
   function hover(e) {
     let c = '';
+    const hot = S.tool === 'select' ? growAt(e) : null;
+    if ((hot && hot.side) !== R.hotGrow) { R.hotGrow = hot && hot.side; R.redrawTop(); }
     if (I.space || S.tool === 'hand') c = 'grab';
     else if (S.tool === 'select') {
       const h = handleAt(e);
@@ -421,7 +445,7 @@
           const deg = (Math.atan2(h.hy, h.hx) + R.frameBox().angle) * (180 / Math.PI), k = ((Math.round(deg / 45) % 4) + 4) % 4;
           c = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][k];
         } else c = h.id === 'rotate' ? 'alias' : 'pointer';
-      } else { const hit = LB.pick(pt(e)); c = hit && (hit.strong || S.sel.has(hit.el.id)) ? 'move' : 'default'; }
+      } else if (hot) c = 'pointer'; else { const hit = LB.pick(pt(e)); c = hit && (hit.strong || S.sel.has(hit.el.id)) ? 'move' : 'default'; }
     } else if (S.tool === 'text') c = 'text';
     else c = 'crosshair';
     if (S.tool === 'arrow' && LB.bindAt) {
@@ -436,7 +460,8 @@
     const p = pt(e), hit = LB.pick(p);
     if (LB.onDouble && LB.onDouble(hit, p, e)) return;
     if (!hit) return newText(p);
-    if (LB.canEdit(hit.el)) { S.select([hit.el.id]); LB.editor.open(hit.el.id); }
+    S.select([hit.el.id]);
+    if (LB.canEdit(hit.el)) LB.editor.open(hit.el.id);
   }
   LB.canEdit = (el) => !el.locked && (el.type === 'text' || el.type === 'line' || !!(LB.SHAPES[el.type] && LB.SHAPES[el.type].text));
 

@@ -162,7 +162,7 @@
   };
   S.saveSoon = () => { clearTimeout(timer); timer = setTimeout(S.saveNow, 400); };
   S.savePrefs = () => {
-    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock })); } catch (e) { /* storage is off */ }
+    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid })); } catch (e) { /* storage is off */ }
   };
   S.loadPrefs = () => {
     let p = {};
@@ -170,7 +170,7 @@
     S.theme = p.theme === 'dark' || p.theme === 'light' ? p.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const st = p.style || {};
     for (const k in DEFAULT_STYLE) if (typeof st[k] === typeof DEFAULT_STYLE[k]) S.style[k] = st[k];
-    S.lock = !!p.lock;
+    S.lock = !!p.lock; S.snapGrid = !!p.snapGrid;
   };
   LB.on('els', S.saveSoon); LB.on('view', S.saveSoon); LB.on('doc', S.saveSoon);
   LB.on('style', S.savePrefs); LB.on('theme', S.savePrefs);

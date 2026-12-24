@@ -79,6 +79,44 @@
     ellipse: { name: 'Ellipse', size: [150, 100], path: (w, h) => LB.ellipsePath(w / 2, h / 2, w / 2, h / 2), text: inset(0.147, 0.147, 0.147, 0.147) },
     diamond: { name: 'Diamond', size: [170, 120], path: (w, h, el) => LB.roundPath([[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]], rr(el) * 0.8), text: inset(0.22, 0.22, 0.22, 0.22) },
   };
+  const arcTop = (w, y, e) => [['C', 0, y - e * 1.333, w, y - e * 1.333, w, y]];
+  /** Bumpy cloud: arcs pushed out from an ellipse, then stretched to fill the box. */
+  function cloud(w, h) {
+    const n = 9, pts = [], raw = [];
+    for (let i = 0; i <= n; i++) { const a = (i / n) * 2 * Math.PI - 1.2, k = i % n % 2 ? 1 : 0.93; pts.push([Math.cos(a) * k, Math.sin(a) * k * 0.92]); }
+    pts[n] = pts[0];
+    raw.push(['M', ...pts[0]]);
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[i + 1], m = LB.lerp(a, b, 0.5), l = Math.hypot(...m), out = 0.52;
+      const ox = (m[0] / l) * out, oy = (m[1] / l) * out;
+      raw.push(['C', a[0] + ox, a[1] + oy, b[0] + ox, b[1] + oy, b[0], b[1]]);
+    }
+    const box = LB.boxOf(LB.flatten(raw, 0.05)[0].pts), fx = (x) => ((x - box.x) / box.w) * w, fy = (y) => ((y - box.y) / box.h) * h;
+    return raw.map((c) => [c[0], ...c.slice(1).map((v, i) => (i % 2 ? fy(v) : fx(v)))]).concat([['Z']]);
+  }
+  const star = (w, h) => { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.45 : 1, a = (i * Math.PI) / 5 - Math.PI / 2; p.push([w / 2 + Math.cos(a) * r * w * 0.5257, h * 0.5528 + Math.sin(a) * r * h * 0.5528]); } return p; };
+  const lid = (h) => Math.min(h * 0.16, 18);
+  Object.assign(LB.SHAPES, {
+    pill: { name: 'Start or end', size: [150, 60], path: (w, h) => { const r = Math.min(w, h) / 2; return LB.roundPath([[0, 0], [w, 0], [w, h], [0, h]], r); }, text: inset(0.1, 0.08, 0.1, 0.08) },
+    data: { name: 'Data', size: [170, 80], corners: true, path: (w, h, el) => { const k = Math.min(w * 0.25, h * 0.35); return LB.roundPath([[k, 0], [w, 0], [w - k, h], [0, h]], rr(el) * 0.5); }, text: inset(0.16, 0.08, 0.16, 0.08) },
+    database: { name: 'Database', size: [120, 110], path: (w, h) => { const e = lid(h); return [['M', 0, e], ...arcTop(w, e, e), ['L', w, h - e], ['C', w, h - e + e * 1.333, 0, h - e + e * 1.333, 0, h - e], ['Z']]; },
+      extra: (w, h) => { const e = lid(h); return [['M', 0, e], ['C', 0, e + e * 1.333, w, e + e * 1.333, w, e]]; }, text: (w, h) => { const e = lid(h); return { x: 8, y: e * 2, w: w - 16, h: h - e * 2.6 }; } },
+    document: { name: 'Document', size: [150, 100], path: (w, h) => { const a = Math.min(h * 0.14, 16); return [['M', 0, 0], ['L', w, 0], ['L', w, h - a], ['C', w * 0.7, h - a * 3, w * 0.36, h + a * 1.5, 0, h - a * 0.4], ['Z']]; }, text: inset(0.07, 0.06, 0.07, 0.24) },
+    process: { name: 'Sub-process', size: [170, 80], path: (w, h) => LB.roundPath([[0, 0], [w, 0], [w, h], [0, h]], 0), extra: (w, h) => { const k = Math.min(14, w * 0.12); return [['M', k, 0], ['L', k, h], ['M', w - k, 0], ['L', w - k, h]]; }, text: inset(0.14, 0.08, 0.14, 0.08) },
+    hexagon: { name: 'Hexagon', size: [160, 90], corners: true, path: (w, h, el) => { const k = Math.min(w * 0.25, h * 0.4); return LB.roundPath([[k, 0], [w - k, 0], [w, h / 2], [w - k, h], [k, h], [0, h / 2]], rr(el) * 0.5); }, text: inset(0.15, 0.08, 0.15, 0.08) },
+    triangle: { name: 'Triangle', size: [140, 120], corners: true, path: (w, h, el) => LB.roundPath([[w / 2, 0], [w, h], [0, h]], rr(el) * 0.6), text: inset(0.25, 0.48, 0.25, 0.06) },
+    cloud: { name: 'Cloud', size: [180, 115], path: cloud, text: inset(0.17, 0.2, 0.17, 0.2) },
+    person: { name: 'Person', size: [84, 118], path: (w, h) => { const f = h * 0.76, r = Math.min(w * 0.27, f * 0.25), t = r * 2 + f * 0.06; return [['M', w * 0.08, f], ['C', w * 0.08, t + (f - t) * 0.2, w * 0.22, t, w / 2, t], ['C', w * 0.78, t, w * 0.92, t + (f - t) * 0.2, w * 0.92, f], ['Z'], ...LB.ellipsePath(w / 2, r, r, r)]; },
+      outline: (w, h) => [[0, 0], [w, 0], [w, h], [0, h]], solid: true, text: (w, h) => ({ x: -w * 0.35, y: h * 0.78, w: w * 1.7, h: h * 0.22 }) },
+    star: { name: 'Star', size: [130, 125], corners: true, path: (w, h, el) => LB.roundPath(star(w, h), rr(el) * 0.35), text: inset(0.28, 0.36, 0.28, 0.26) },
+  });
+  /** Shapes offered in the shape picker, in order. */
+  LB.SHAPE_LIST = ['rect', 'ellipse', 'diamond', 'pill', 'data', 'database', 'document', 'process', 'hexagon', 'triangle', 'cloud', 'person', 'star'];
+  LB.shapeIcon = (type) => {
+    const d = LB.SHAPES[type], [sw, sh] = d.size, k = Math.min(17 / sw, 14 / sh), w = sw * k, h = sh * k, el = { w, h, corner: 'round', type };
+    const g = LB.toD(d.path(w, h, el).concat(d.extra ? d.extra(w, h, el) : []));
+    return `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(${(20 - w) / 2} ${(20 - h) / 2})" d="${g}"/></svg>`;
+  };
   LB.isShape = (el) => !!LB.SHAPES[el.type];
   LB.isLinear = (el) => el.type === 'line';
   LB.hasPoints = (el) => el.type === 'line' || el.type === 'draw';
@@ -236,7 +274,7 @@
     const q = list.find((p) => LB.dist(p, tip) > 7) || list[list.length - 1];
     return Math.atan2(tip[1] - q[1], tip[0] - q[0]);
   }
-  LB.HEADS = { none: 'None', arrow: 'Arrow', triangle: 'Solid arrow', dot: 'Dot', bar: 'Bar', diamond: 'Diamond' };
+  LB.HEADS = { none: 'None', arrow: 'Arrow', triangle: 'Solid arrow', dot: 'Dot', bar: 'Bar', diamond: 'Diamond', one: 'Exactly one', many: 'Many' };
   function headPrims(el, kind, tip, a, rnd, out) {
     if (!kind || kind === 'none') return;
     const s = 8 + el.strokeWidth * 2.6;
@@ -251,7 +289,7 @@
     else if (kind === 'bar') lines(open([at(0, -s * 0.55), at(0, s * 0.55)]));
     else if (kind === 'diamond') solid(poly([tip, at(-s * 0.6, -s * 0.38), at(-s * 1.2, 0), at(-s * 0.6, s * 0.38)]));
     else if (kind === 'one') lines(open([at(-s * 0.5, -s * 0.5), at(-s * 0.5, s * 0.5)], [at(-s * 0.85, -s * 0.5), at(-s * 0.85, s * 0.5)]));
-    else if (kind === 'many') lines(open([at(-s, 0), at(0, -s * 0.55)], [at(-s, 0), at(0, s * 0.55)], [at(-s, -s * 0.5), at(-s, s * 0.5)]));
+    else if (kind === 'many') lines(open([at(-s, 0), at(0, -s * 0.55)], [at(-s, 0), at(0, s * 0.55)]));
   }
 
   /** Remove the part of a polyline that lies under a label box. */
@@ -430,7 +468,7 @@
     if (!def) o = LB.corners(el);
     else {
       const c = [el.x + el.w / 2, el.y + el.h / 2];
-      o = LB.flatten(def.path(el.w, el.h, el), 6)[0].pts.map((p) => LB.rotAbout([p[0] + el.x, p[1] + el.y], c, el.angle || 0));
+      o = (def.outline ? def.outline(el.w, el.h, el) : LB.flatten(def.path(el.w, el.h, el), 6)[0].pts).map((p) => LB.rotAbout([p[0] + el.x, p[1] + el.y], c, el.angle || 0));
     }
     outlineCache.set(el, o);
     return o;

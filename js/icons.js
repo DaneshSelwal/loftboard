@@ -45,6 +45,16 @@
     bold: '<path d="M6 4h4.6a3 3 0 0 1 0 6H6zM6 10h5.4a3 3 0 0 1 0 6H6z" stroke-width="2"/>',
     more: '<path d="M5 10h.1M10 10h.1M15 10h.1" stroke-width="2.6"/>', check: '<path d="m4.5 10.5 3.6 3.6 7.4-8"/>', close: '<path d="m5 5 10 10M15 5 5 15"/>',
     grid: '<path d="M3.5 7.5h13M3.5 12.5h13M7.5 3.5v13M12.5 3.5v13"/>', image: '<rect x="3" y="4" width="14" height="12" rx="1.6"/><circle cx="7.3" cy="8" r="1.3"/><path d="m3.5 14 4-3.6 2.8 2.4 3-3.2 3.4 3.6"/>',
+    aleft: '<path d="M4 3v14"/><rect x="6.5" y="5" width="10" height="3.6" rx=".8"/><rect x="6.5" y="11.4" width="6" height="3.6" rx=".8"/>',
+    acenter: '<path d="M10 3v2M10 8.6v2.8M10 15v2"/><rect x="4" y="5" width="12" height="3.6" rx=".8"/><rect x="6.5" y="11.4" width="7" height="3.6" rx=".8"/>',
+    aright: '<path d="M16 3v14"/><rect x="3.5" y="5" width="10" height="3.6" rx=".8"/><rect x="7.5" y="11.4" width="6" height="3.6" rx=".8"/>',
+    atop: '<path d="M3 4h14"/><rect x="5" y="6.5" width="3.6" height="10" rx=".8"/><rect x="11.4" y="6.5" width="3.6" height="6" rx=".8"/>',
+    amiddle: '<path d="M3 10h2M8.6 10h2.8M15 10h2"/><rect x="5" y="4" width="3.6" height="12" rx=".8"/><rect x="11.4" y="6.5" width="3.6" height="7" rx=".8"/>',
+    abottom: '<path d="M3 16h14"/><rect x="5" y="3.5" width="3.6" height="10" rx=".8"/><rect x="11.4" y="7.5" width="3.6" height="6" rx=".8"/>',
+    spreadh: '<path d="M3.5 3.5v13M16.5 3.5v13"/><rect x="8" y="6" width="4" height="8" rx=".8"/>',
+    spreadv: '<path d="M3.5 3.5h13M3.5 16.5h13"/><rect x="6" y="8" width="8" height="4" rx=".8"/>',
+    group: '<rect x="3.5" y="3.5" width="13" height="13" rx="1.5" stroke-dasharray="2.6 2.4"/><rect x="6.3" y="6.3" width="4.4" height="4.4" rx=".8"/><rect x="9.6" y="9.6" width="4.4" height="4.4" rx=".8"/>',
+    ungroup: '<rect x="3.5" y="3.5" width="6" height="6" rx="1.2"/><rect x="10.5" y="10.5" width="6" height="6" rx="1.2"/><path d="M13 4.5h2.5V7M4.5 13v2.5H7"/>',
     keep: '<path d="M7 3.5h6l-.8 5.2 2.8 2.6H5l2.8-2.6zM10 11.3v5.2"/>', style: '<path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.3-1.7-.4-1.2.3-2.1 1.5-2.1h1.5c1.6 0 2.7-1 2.7-2.9C17 6 14 3 10 3z"/><path d="M6.6 9.6v.1M9 6.5v.1M12.8 7.2v.1" stroke-width="2"/>',
   });
   LB.icon = (name) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[name] || ''}</svg>`;

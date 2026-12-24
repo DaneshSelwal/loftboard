@@ -123,3 +123,12 @@ dialog p { margin: 0 0 16px; } .row { display: flex; gap: 8px; } .row.end { just
   .export, .help { grid-template-columns: 1fr; columns: 1; } .preview { min-height: 160px; } #toasts { bottom: 120px; }
 }
 @media (prefers-reduced-motion: no-preference) { .menu, .tip, .toast { animation: pop .12s ease-out; } @keyframes pop { from { opacity: 0; transform: translateY(3px); } } }
+
+/* shape picker */
+.shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.shapes button { display: grid; place-items: center; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }
+.shapes button:hover { background: var(--soft); } .shapes button[aria-pressed=true] { background: var(--soft); color: var(--mark); }
+.shapes svg { width: 23px; height: 23px; }
+.menu.pop { min-width: 0; padding: 8px; } .menu.pop .shapes { grid-template-columns: repeat(4, 44px); } .menu.pop .shapes button { width: auto; height: 42px; }
+#more-shapes i { position: absolute; right: 4px; bottom: 4px; border: 3px solid; border-color: transparent currentColor currentColor transparent; opacity: .7; }
+.acts.top { border-top: 0; padding-top: 0; justify-content: flex-start; } .swap { margin-bottom: 13px; }

@@ -13,8 +13,8 @@ public release.)
 | Stage | What it gives you | State |
 |---|---|---|
 | 1 | The drawing board | Done |
-| 2 | Smart diagrams | In progress |
-| 3 | Explaining and presenting | Not started |
+| 2 | Smart diagrams | Done |
+| 3 | Explaining and presenting | In progress |
 | 4 | Speed: text to diagram, templates, command search | Not started |
 | 5 | Many boards, offline app, import and export | Not started |
 | 6 | Working together and public release | Not started |
@@ -52,6 +52,10 @@ js/shapes.js      colours, fonts, shapes, hand-drawn lines, ink
 js/store.js       the board: items, selection, undo, saving
 js/render.js      drawing to screen
 js/input.js       mouse, touch, pen, tools, text editing
+js/connect.js     attached arrows, routes, adding the next step
+js/arrange.js     guides, align, groups, lock
+js/icons.js       icons
+js/sample.js      sample board
 js/files.js       open, save, export, clipboard
 js/ui.js          toolbar, side panel, menus, dialogs, shortcuts
 js/main.js        starts everything
@@ -82,14 +86,14 @@ js/main.js        starts everything
 ## Stage 2: smart diagrams
 
 **Features**
-- [ ] Connectors that stay attached when shapes move
-- [ ] Straight, curved and right-angle routes that go around the shapes they join
-- [ ] Labels on connectors
-- [ ] Flowchart and diagram shapes: start/end, data, database, document, subprocess, hexagon, triangle, cloud, person, star
-- [ ] One-click "add next step" buttons around a selected shape
-- [ ] Alignment guides, snap to grid, align and distribute
-- [ ] Groups, lock, change one shape into another
-- [ ] Database-style line ends (one, many)
+- [x] Connectors that stay attached when shapes move
+- [x] Straight, curved and right-angle routes that go around the shapes they join
+- [x] Labels on connectors
+- [x] Flowchart and diagram shapes: start/end, data, database, document, subprocess, hexagon, triangle, cloud, person, star
+- [x] One-click "add next step" buttons around a selected shape
+- [x] Alignment guides, snap to grid, align and distribute
+- [x] Groups, lock, change one shape into another
+- [x] Database-style line ends (one, many)
 
 **Done when**
 - Moving, resizing or rotating a shape keeps every attached connector attached.
@@ -172,6 +176,8 @@ The owner asked for work to continue without questions, so these were decided an
   local address (`127.0.0.1`) served by the Python already on the Mac. It is only for checking.
 - **Label colour.** Text in shapes is dark by default, not the line colour, because it reads better.
 - **Export starts on the whole board**, even when something is selected.
+- **Groups are one level deep.** Grouping two groups makes one bigger group. This is simpler to use and covers most needs.
+- **Right-angle arrows avoid other shapes** too, not only the two they join. They re-check their path when a drag ends.
 
 ## Not checked yet
 
@@ -182,3 +188,4 @@ The owner asked for work to continue without questions, so these were decided an
 
 - 2026-12-24: plan written, stage 1 started.
 - 2026-12-24: stage 1 finished. Checked in Chrome: drawing, labels, undo and redo of every step, reload, exports.
+- 2026-12-24: stage 2 finished. Checked in Chrome: arrows stay attached when shapes move, turn and resize; a ten-step flow made only with the "next step" buttons; a copied group keeps its connections.

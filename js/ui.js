@@ -68,6 +68,7 @@
     LB.command('nudge-' + k, 'Nudge', nudge(x, y), { keys: [k], when: some, hide: true });
     LB.command('push-' + k, 'Nudge far', nudge(x * 20, y * 20), { keys: ['shift+' + k], when: some, hide: true });
   }
+  for (const c of LB.lateCommands || []) LB.command(...c);
   LB.command('zoom-in', 'Zoom in', () => R.zoomBy(1.25), { keys: ['mod+=', 'mod++', 'mod+shift++'], icon: 'plus', group: 'View' });
   LB.command('zoom-out', 'Zoom out', () => R.zoomBy(0.8), { keys: ['mod+-'], icon: 'minus', group: 'View' });
   LB.command('zoom-100', 'Zoom to 100%', () => R.zoomAt(1, R.w / 2, R.h / 2, true), { keys: ['mod+0'], group: 'View' });
@@ -151,11 +152,16 @@
     let last = '-';
     const items = rows.filter((r) => { const c = C[r]; if (c && c.when && !c.when()) return false; if (r === '-' && last === '-') return false; last = r; return true; });
     if (items[items.length - 1] === '-') items.pop();
-    menu = h('div', { class: 'menu', role: 'menu' }, items.map((r) => {
+    UI.openPop(h('div', { class: 'menu', role: 'menu' }, items.map((r) => {
       if (r === '-') return h('hr');
       const c = C[r] || r;
       return h('button', { role: 'menuitem', onclick: () => { UI.closeMenu(); c.run(); } }, h('span', { class: 'mi', icon: c.icon || '' }), h('span', { class: 'ml' }, c.label), h('kbd', {}, C[r] ? UI.keyOf(c) : c.hint || ''));
-    }));
+    })), x, y, from);
+  };
+  /** Float any element near a point until something else is pressed. */
+  UI.openPop = (el, x, y, from) => {
+    UI.closeMenu();
+    menu = el;
     document.body.append(menu);
     menuFrom = from || null;
     if (from) from.setAttribute('aria-expanded', 'true');
@@ -174,8 +180,8 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['new', 'open', 'save', 'export', '-', 'grid', 'theme', '-', 'sample', 'help'];
-  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'delete'];
+  UI.MAIN = ['new', 'open', 'save', 'export', '-', 'grid', 'snap-grid', 'theme', '-', 'sample', 'help'];
+  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
   // ---- dialogs ----
@@ -222,7 +228,7 @@
     UI.dialog('Export', h('div', { class: 'export' }, pic, form), 'wide');
   };
   UI.TIPS = [['Pan', 'Scroll, or hold Space and drag'], ['Zoom', (LB.isMac ? '⌘' : 'Ctrl') + ' and scroll, or pinch'], ['Add text to a shape', 'Double-click it'],
-    ['Straight lines, squares, steps of 15°', 'Hold Shift'], ['Copy while dragging', 'Hold ' + (LB.isMac ? '⌥' : 'Alt')], ['Line with corners', 'Click each corner, then Enter'], ['Bend a line', 'Drag its middle dot']];
+    ['Straight lines, squares, steps of 15°', 'Hold Shift'], ['Copy while dragging', 'Hold ' + (LB.isMac ? '⌥' : 'Alt')], ['Line with corners', 'Click each corner, then Enter'], ['Bend a line', 'Drag its middle dot'], ['Attach an arrow', 'Drop its end on a shape, or on one of the dots'], ['Add the next step', 'Click a round button beside a shape'], ['Move without snapping', 'Hold ' + (LB.isMac ? '⌘' : 'Ctrl')]];
   UI.helpDialog = () => {
     const groups = {};
     for (const id in C) { const c = C[id]; if (!c.hide && UI.keyOf(c)) (groups[c.group || 'Other'] = groups[c.group || 'Other'] || []).push([c.label, UI.keyOf(c)]); }
@@ -233,6 +239,22 @@
   // ---- toolbar ----
   UI.RAIL = [['select', 'hand'], ['rect', 'ellipse', 'diamond'], ['arrow', 'line', 'pen'], ['text', 'eraser']];
   UI.railExtras = []; // functions returning extra buttons
+  const basic = (t) => t === 'rect' || t === 'ellipse' || t === 'diamond';
+  UI.shapeGrid = (label, value, set) => h('div', { class: 'shapes', role: 'group', 'aria-label': label }, LB.SHAPE_LIST.map((t) => {
+    const b = h('button', { 'data-tip': LB.SHAPES[t].name, 'aria-label': LB.SHAPES[t].name, 'data-k': label + t, 'aria-pressed': String(t === value), onclick: () => set(t) });
+    b.innerHTML = LB.shapeIcon(t);
+    return b;
+  }));
+  let lastShape = 'database';
+  const moreShapes = () => {
+    const b = h('button', { id: 'more-shapes', 'data-tip': 'More shapes  S', 'aria-label': 'More shapes', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => {
+      if (b.getAttribute('aria-expanded') === 'true') return UI.closeMenu();
+      const r = b.getBoundingClientRect();
+      UI.openPop(h('div', { class: 'menu pop' }, UI.shapeGrid('Shapes', S.tool, (t) => { UI.closeMenu(); S.setTool(t); })), r.right + 12, r.top - 60, b);
+    } });
+    return b;
+  };
+  LB.command('more-shapes', 'More shapes', () => $('more-shapes').click(), { keys: ['s'], group: 'Tools' });
   const tipFor = (c) => { const k = UI.keyOf(c); return c.label + (k ? '  ' + k : ''); };
   UI.button = (id, o) => h('button', { class: (o && o.class) || 'plain', 'data-tip': tipFor(C[id]), 'aria-label': C[id].label, icon: C[id].icon, onclick: () => LB.run(id) });
   function rail() {
@@ -240,11 +262,17 @@
     box.replaceChildren(...UI.RAIL.flatMap((g, i) => [i ? h('hr') : '', ...g.map((t) => {
       const c = C['tool-' + t];
       return h('button', { 'data-tool': t, 'data-tip': tipFor(c), 'aria-label': c.label, icon: c.icon, onclick: () => c.run() });
-    })]), ...UI.railExtras.map((f) => f()), h('hr'), h('button', { id: 'keep', 'data-tip': tipFor(C['keep-tool']), 'aria-label': C['keep-tool'].label, icon: 'keep', onclick: () => LB.run('keep-tool') }));
+    }), i === 1 ? moreShapes() : '']), ...UI.railExtras.map((f) => f()), h('hr'), h('button', { id: 'keep', 'data-tip': tipFor(C['keep-tool']), 'aria-label': C['keep-tool'].label, icon: 'keep', onclick: () => LB.run('keep-tool') }));
     railState();
   }
   function railState() {
     for (const b of $('rail').querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === S.tool));
+    const m = $('more-shapes');
+    if (m) {
+      const extra = LB.SHAPES[S.tool] && !basic(S.tool) && LB.SHAPE_LIST.includes(S.tool);
+      if (extra) lastShape = S.tool;
+      m.innerHTML = LB.shapeIcon(lastShape) + '<i></i>'; m.setAttribute('aria-pressed', String(!!extra));
+    }
     const k = $('keep'); if (k) k.setAttribute('aria-pressed', String(S.lock));
     LB.emit('rail');
   }
@@ -286,7 +314,7 @@
       S.patch(ids, (e) => {
         const out = { ...e };
         for (const k of keys) if (UI.fits(e, k)) out[k] = patch[k];
-        if (out.type === 'line' && 'route' in patch) delete out.ctrl;
+        if (out.type === 'line' && 'route' in patch) { delete out.ctrl; if (e.route === 'elbow' && patch.route !== 'elbow') out.points = [e.points[0], e.points[e.points.length - 1]]; }
         return LB.fitText(out);
       });
       if (!live) S.commit();
@@ -334,7 +362,10 @@
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null, scroll = box.scrollTop;
     const seg = (label, key, opts) => UI.segments(label, opts, get(key), (v) => UI.apply({ [key]: v }));
     const locked = S.sel.size && !els.length, boxy = has('shape'), drawnKinds = has('shape', 'line', 'pen'), wordy = src.some((e) => e.type === 'text' || e.text) || kinds.has('text');
-    const out = locked ? [h('p', { class: 'note' }, 'This is locked.')] : [
+    const shapes = els.filter((e) => LB.SHAPE_LIST.includes(e.type)), n = S.sel.size > 1 ? LB.units().length : 0;
+    const out = locked ? [h('p', { class: 'note' }, 'This is locked.'), h('button', { class: 'btn', style: 'margin:10px 0 14px', onclick: () => LB.run('unlock') }, 'Unlock')] : [
+      n > 1 && sec('Line up', h('div', { class: 'acts top' }, ['align-left', 'align-center', 'align-right', 'align-top', 'align-middle', 'align-bottom', 'spread-h', 'spread-v'].filter((id) => C[id].when()).map((id) => UI.button(id)))),
+      shapes.length > 0 && shapes.length === els.length && h('details', { class: 'swap', open: UI.swapOpen, ontoggle: (e) => { UI.swapOpen = e.target.open; } }, h('summary', {}, 'Change shape'), UI.shapeGrid('Shape', get('type'), (t) => { S.patch(shapes.map((e) => e.id), (e) => LB.fitText({ ...e, type: t })); S.commit(); })),
       (drawnKinds || has('text')) && sec(has('text') && kinds.size === 1 ? 'Colour' : 'Line colour', swatches('Line colour', get('stroke'), (v, live) => UI.apply({ stroke: v }, live), 'line')),
       (boxy || (has('pen', 'line') && get('fill') && get('fill') !== 'none')) && sec('Fill', swatches('Fill', get('fill'), (v, live) => UI.apply({ fill: v }, live), 'fill', true),
         get('fill') !== 'none' && seg('Fill pattern', 'fillStyle', [['solid', 'Solid', 'fsolid'], ['hatch', 'Lines', 'fhatch'], ['cross', 'Crossed lines', 'fcross']])),
@@ -365,7 +396,7 @@
     box.hidden = false; box.scrollTop = scroll;
     if (focus) { const f = [...box.querySelectorAll('[data-k]')].find((x) => x.dataset.k === focus); if (f) f.focus({ preventScroll: true }); }
   }
-  UI.ACTS = ['duplicate', 'send-back', 'backward', 'forward', 'front', 'delete'];
+  UI.ACTS = ['duplicate', 'group', 'ungroup', 'lock', 'send-back', 'front', 'delete'];
   UI.refresh = () => panel(true);
 
   // ---- tooltips ----

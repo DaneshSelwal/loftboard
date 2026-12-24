@@ -93,7 +93,8 @@
     if (el && el.type === 'line') {
       const pts = LB.absPoints(el);
       pts.forEach((p, i) => { const s = R.toScreen(p); out.push({ id: 'point', i, x: s[0], y: s[1] }); });
-      if (!el.ctrl && el.route !== 'elbow') {
+      if (el.ctrl) { const m = LB.lineMid({ ...el, labelAt: 0.5 }), s = R.toScreen([m[0] + el.x, m[1] + el.y]); out.push({ id: 'mid', i: 1, x: s[0], y: s[1] }); }
+      else if (el.route !== 'elbow') {
         const flat = LB.lineFlat(el);
         for (let i = 1; i < pts.length; i++) {
           let m = LB.lerp(pts[i - 1], pts[i], 0.5);
@@ -109,8 +110,8 @@
       return out;
     }
     const c = [f.x + f.w / 2, f.y + f.h / 2], m = 6 / S.view.z;
-    const put = (id, hx, hy, extra) => {
-      const p = LB.rotAbout([c[0] + hx * (f.w / 2 + m), c[1] + hy * (f.h / 2 + m) - (extra || 0) / S.view.z], c, f.angle), s = R.toScreen(p);
+    const put = (id, hx, hy) => {
+      const p = LB.rotAbout([c[0] + hx * (f.w / 2 + m), c[1] + hy * (f.h / 2 + m)], c, f.angle), s = R.toScreen(p);
       out.push({ id, hx, hy, x: s[0], y: s[1] });
     };
     const big = (n) => n * S.view.z > 34, text = el && el.type === 'text';
@@ -119,7 +120,10 @@
       if (big(f.h) || text) { put('size', 1, 0); put('size', -1, 0); }
       if (big(f.w) && !text) { put('size', 0, -1); put('size', 0, 1); }
     }
-    if (!(el && el.noRotate)) put('rotate', 0, -1, 24);
+    if (!(el && el.noRotate)) {
+      const k = 17 / S.view.z, s = R.toScreen(LB.rotAbout([f.x + f.w + m + k, f.y - m - k], c, f.angle));
+      out.push({ id: 'rotate', x: s[0], y: s[1] });
+    }
     return out;
   };
   const traceItem = (ctx, el) => {
