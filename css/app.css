@@ -160,3 +160,13 @@ dialog.palette { margin-top: 12vh; width: min(560px, calc(100vw - 28px)); } dial
 .palette .list { max-height: 46vh; overflow: auto; padding: 6px; } .palette .list button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 37px; padding: 5px 12px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; } .palette .list button[aria-selected=true] { background: var(--soft); }
 .palette .mi { width: 19px; color: var(--quiet); flex: none; } .palette .mi svg { width: 19px; height: 19px; } .palette .ml { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .palette .list small { color: var(--quiet); } .palette .note { padding: 16px; }
 @media (max-width: 700px) { .two { grid-template-columns: 1fr; } .icon-grid { grid-template-columns: repeat(6, 42px); } }
+
+/* boards, export, app text size */
+.cards.wide { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 20px; } .board-card { display: grid; gap: 8px; align-content: start; } .board-card .card { width: 100%; } .board-card .card span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-card.open .pic { border: 2px solid var(--mark); } .board-card input { height: 32px; padding: 0 8px; border: 1px solid var(--mark); border-radius: 8px; background: var(--panel); min-width: 0; } .card:disabled { cursor: default; }
+.stack.two-up { grid-template-columns: 1fr 1fr; } .stack.two-up .btn { padding: 0 6px; font-size: 13px; } .stack.two-up .btn.main { grid-column: 1 / -1; font-size: 14px; } .export .check { font-size: 13px; align-items: flex-start; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#rail, #top-left, #top-right, .chip, .inspector, .menu, dialog, .toast { zoom: var(--ui-zoom, 1); }
+/* keep the top bar readable when drawings pass under it */
+#top-left > .plain, #top-right > .plain, #board-name { background: color-mix(in srgb, var(--board) 88%, transparent); }
+#top-left > .plain:hover, #top-right > .plain:hover, #board-name:hover { background: var(--soft); }

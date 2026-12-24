@@ -16,8 +16,8 @@ public release.)
 | 2 | Smart diagrams | Done |
 | 3 | Explaining and presenting | Done |
 | 4 | Speed: text to diagram, templates, command search | Done |
-| 5 | Many boards, offline app, import and export | In progress |
-| 6 | Working together and public release | Not started |
+| 5 | Many boards, offline app, import and export | Done, except bundled fonts |
+| 6 | Working together and public release | In progress |
 
 ## Working rules
 
@@ -59,6 +59,10 @@ js/layout.js      automatic layout for flowcharts and trees
 js/diagram.js     text to diagram, tidy up, mind maps
 js/library.js     icons, templates, saved pieces
 js/search.js      command search and find
+js/boards.js      board list, bin, earlier versions
+js/formats.js     PDF, reopenable PNG and SVG, web page, links, .excalidraw import
+js/access.js      working without a mouse
+sw.js             offline support
 js/connect.js     attached arrows, routes, adding the next step
 js/arrange.js     guides, align, groups, lock
 js/icons.js       icons
@@ -144,14 +148,14 @@ js/main.js        starts everything
 ## Stage 5: many boards and strong files
 
 **Features**
-- [ ] Board list with small previews, rename, duplicate, delete, restore
-- [ ] Version history for each board
-- [ ] Export PDF, and PNG or SVG files that can be opened again for editing
-- [ ] Import `.excalidraw` files (reading the open file format only) and simple Mermaid flowcharts
-- [ ] Install as an app and work offline
-- [ ] Fonts bundled with the app (open licences, credited) so boards look the same on every computer
-- [ ] Full keyboard use, screen reader names, larger-text support
-- [ ] Smooth with 5,000 items
+- [x] Board list with small previews, rename, duplicate, delete, restore
+- [x] Version history for each board
+- [x] Export PDF, and PNG or SVG files that can be opened again for editing
+- [x] Import `.excalidraw` files (reading the open file format only) and simple Mermaid flowcharts
+- [x] Install as an app and work offline
+- [ ] **Waiting for the owner:** Fonts bundled with the app (open licences, credited) so boards look the same on every computer
+- [x] Full keyboard use, screen reader names, larger-text support
+- [x] Smooth with 5,000 items
 
 **Tech:** service worker and web manifest. These need the app to be served from a web address, not a double-clicked file.
 
@@ -190,6 +194,16 @@ The owner asked for work to continue without questions, so these were decided an
 - **One text language, two styles.** `A -> B: label` is the main one; simple Mermaid flowcharts are read by the same code. Mermaid groups and styling are skipped, and the app says so.
 - **Text without arrows becomes a mind map**, using the indents.
 - **Mind maps re-arrange only when their ideas change**, so branches moved by hand stay put until then.
+- **PDF pages are pictures inside**, up to 3,600 pixels on the long side. Real text in the PDF would need bundled fonts.
+- **A reopenable PNG or SVG is off by default**, because it hides the board's data inside the file.
+- **Very full boards** move as one finished picture while you pan or zoom, then redraw sharply when you stop.
+
+## Waiting for the owner
+
+These need a download, a package, a server or a public step, so they were left out on purpose.
+
+- **Bundled fonts.** Needs font files with open licences to be downloaded. Until then Loftboard uses fonts already on each computer, so a board can look slightly different on Windows.
+- **GitHub repository and hosted version.** View links and installing as an app work best once the app is on a web address.
 
 ## Not checked yet
 
@@ -204,3 +218,4 @@ The owner asked for work to continue without questions, so these were decided an
 - 2026-12-24: stage 2 finished. Checked in Chrome: arrows stay attached when shapes move, turn and resize; a ten-step flow made only with the "next step" buttons; a copied group keeps its connections.
 - 2026-12-24: stage 3 finished. Checked in Chrome: five slides with arrow keys; ten photos saved, reloaded and exported; table cells with Tab; notes, callouts, code.
 - 2026-12-24: stage 4 finished. Checked in Chrome: 11 lines of text became a flowchart with no overlaps and no arrow through a shape; tidy up on a scrambled chart; mind map by keyboard only; saved pieces; no two commands share a shortcut.
+- 2026-12-24: stage 5 finished except bundled fonts. Checked in Chrome: PNG, SVG, link and `.excalidraw` files read back correctly; PDF structure; bin and restore; 5,000 items at 60 frames a second (worst frame 56 ms); a small flowchart with no mouse; reload with the server off.

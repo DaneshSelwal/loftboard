@@ -48,6 +48,7 @@
     save() {
       const rec = record();
       // A quick copy that is safe even if the tab closes right now.
+      if (!S.boardId) return;
       let quick = true;
       try { const t = JSON.stringify(rec); if (t.length < 2e6) localStorage.setItem(LAST, t); else { quick = false; localStorage.setItem(LAST, JSON.stringify({ id: rec.id })); } } catch (e) { quick = false; }
       if (D.ok) return D.saveAssets(S.els).then(() => D.put('boards', { ...rec, thumb: LB.boards ? LB.boards.thumb() : undefined }));

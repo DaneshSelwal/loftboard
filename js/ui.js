@@ -77,22 +77,12 @@
   LB.command('fit-selection', 'Zoom to selection', () => R.fit(S.selected()), { keys: ['shift+2', 'shift+@'], group: 'View', when: some });
   LB.command('theme', 'Switch light or dark', () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; LB.emit('theme'); }, { keys: ['shift+d'], icon: 'moon', group: 'View' });
   LB.command('grid', 'Change background', () => { S.grid = { dots: 'lines', lines: 'none', none: 'dots' }[S.grid]; LB.emit('doc-look'); R.redraw(); S.saveSoon(); }, { keys: ['shift+g'], icon: 'grid', group: 'View' });
-  LB.command('new', 'New board', async () => {
-    if (S.els.length && !(await UI.ask('Start a new board?', 'This clears the board you have open. Save it to a file first if you want to keep it.', 'Clear and start new'))) return;
-    S.fromDoc({ app: 'loftboard', items: [], grid: S.grid });
-  }, { icon: 'new', group: 'File' });
+  LB.command('new', 'New board', () => LB.boards.create(), { icon: 'new', group: 'File' });
   LB.command('open', 'Open file', () => F.open(), { keys: ['mod+o'], icon: 'open', group: 'File' });
   LB.command('save', 'Save to file', () => F.save(), { keys: ['mod+s'], icon: 'save', group: 'File' });
   LB.command('export', 'Export', () => UI.exportDialog(), { keys: ['mod+shift+e'], icon: 'export', group: 'File' });
-  LB.command('sample', 'Load the sample board', async () => {
-    if (S.els.length && !(await UI.ask('Load the sample board?', 'This replaces the board you have open.', 'Load sample'))) return;
-    S.fromDoc(LB.sample()); R.fit();
-  }, { icon: 'open', group: 'File' });
+  LB.command('sample', 'Open the sample board', async () => { await LB.boards.create(LB.sample()); R.fit(); }, { icon: 'open', group: 'File' });
   LB.command('help', 'Shortcuts and tips', () => UI.helpDialog(), { keys: ['?', 'shift+?', 'shift+/'], icon: 'help', group: 'View' });
-  F.beforeOpen = async () => {
-    if (S.els.length && !(await UI.ask('Open this file?', 'It replaces the board you have open. Save that one first if you want to keep it.', 'Open file'))) throw new Error('Your board was left as it was.');
-  };
-
   // ---- shortcuts ----
   const NICE = LB.isMac ? { mod: '⌘', shift: '⇧', alt: '⌥', enter: '↩', delete: '⌫', arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→', tab: '⇥' } : { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', enter: 'Enter', delete: 'Del', tab: 'Tab' };
   UI.nice = (k) => k.split(/\+(?=.)/).map((p) => NICE[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1))).join(LB.isMac ? '' : '+');
@@ -181,8 +171,8 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['new', 'open', 'save', 'export', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', '-', 'sample', 'help'];
-  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
+  UI.MAIN = ['boards', 'new', 'open', 'save', 'export', 'versions', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
+  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'join', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
   // ---- dialogs ----
@@ -201,11 +191,11 @@
   UI.segments = (label, options, value, set) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, options.map(([v, text, icon]) =>
     h('button', { 'aria-pressed': String(v === value), 'data-k': label + v, 'data-tip': icon ? text : null, 'aria-label': icon ? text : null, icon, onclick: () => set(v) }, icon ? null : text)));
 
-  UI.exportExtras = []; // extra buttons: (getItems, getOptions) -> element
+  UI.exportExtras = LB.exportButtons; // extra buttons: (getItems, getOptions) -> element
   UI.exportDialog = () => {
     LB.editor.close();
     if (!S.els.length) return LB.emit('toast', { text: 'Draw something first, then export it.' });
-    const st = { scale: 2, bg: true, theme: S.theme, only: false, embed: true };
+    const st = { scale: 2, bg: true, theme: S.theme, only: false, keep: false };
     const pic = h('div', { class: 'preview' }), form = h('div', { class: 'fields' });
     const els = () => { const ids = new Set(LB.withChildren ? LB.withChildren([...S.sel]) : S.sel); return st.only && ids.size ? S.els.filter((e) => ids.has(e.id)) : S.els; };
     const field = (name, ctl) => h('div', { class: 'field' }, h('span', {}, name), ctl);
@@ -219,17 +209,18 @@
         field('Colours', UI.segments('Colours', [['light', 'Light'], ['dark', 'Dark']], st.theme, upd('theme'))),
         field('PNG size', UI.segments('PNG size', [[1, '1×'], [2, '2×'], [4, '4×']], st.scale, upd('scale'))),
         h('p', { class: 'note' }, `${Math.round(b.w * st.scale)} × ${Math.round(b.h * st.scale)} pixels`),
-        h('div', { class: 'stack' },
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.keep, onchange: (e) => { st.keep = e.target.checked; } }), 'PNG and SVG can be opened again for editing'),
+        h('div', { class: 'stack two-up' },
           h('button', { class: 'btn main', onclick: () => F.exportPNG(els(), st) }, 'Download PNG'),
           h('button', { class: 'btn', onclick: () => F.exportSVG(els(), st) }, 'Download SVG'),
-          h('button', { class: 'btn', onclick: () => F.copyPNG(els(), st) }, 'Copy as picture'),
+          h('button', { class: 'btn', onclick: () => F.copyPNG(els(), st) }, 'Copy picture'),
           UI.exportExtras.map((f) => f(els, st))));
     };
     draw();
     UI.dialog('Export', h('div', { class: 'export' }, pic, form), 'wide');
   };
   UI.TIPS = [['Pan', 'Scroll, or hold Space and drag'], ['Zoom', (LB.isMac ? '⌘' : 'Ctrl') + ' and scroll, or pinch'], ['Add text to a shape', 'Double-click it'],
-    ['Straight lines, squares, steps of 15°', 'Hold Shift'], ['Copy while dragging', 'Hold ' + (LB.isMac ? '⌥' : 'Alt')], ['Line with corners', 'Click each corner, then Enter'], ['Bend a line', 'Drag its middle dot'], ['Attach an arrow', 'Drop its end on a shape, or on one of the dots'], ['Add the next step', 'Click a round button beside a shape'], ['Move without snapping', 'Hold ' + (LB.isMac ? '⌘' : 'Ctrl')]];
+    ['Straight lines, squares, steps of 15°', 'Hold Shift'], ['Copy while dragging', 'Hold ' + (LB.isMac ? '⌥' : 'Alt')], ['Line with corners', 'Click each corner, then Enter'], ['Bend a line', 'Drag its middle dot'], ['Attach an arrow', 'Drop its end on a shape, or on one of the dots'], ['Add the next step', 'Click a round button beside a shape'], ['Without a mouse', 'Pick a shape tool, press Enter. Use . and , to move between items'], ['Move without snapping', 'Hold ' + (LB.isMac ? '⌘' : 'Ctrl')]];
   UI.helpDialog = () => {
     const groups = {};
     for (const id in C) { const c = C[id]; if (!c.hide && UI.keyOf(c)) (groups[c.group || 'Other'] = groups[c.group || 'Other'] || []).push([c.label, UI.keyOf(c)]); }
@@ -281,7 +272,7 @@
     LB.emit('rail');
   }
   UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 330, b); } }); return b; });
-  UI.topLeft = []; UI.topRight = [];
+  UI.topLeft = [() => h('button', { class: 'plain', 'data-tip': tipFor(C.boards), 'aria-label': 'Boards', icon: 'boards', onclick: () => LB.run('boards') })]; UI.topRight = [];
   function bars() {
     const main = h('button', { class: 'brand', 'aria-label': 'Main menu', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => { const b = main.getBoundingClientRect(); UI.openMenu(UI.MAIN, b.left, b.bottom + 6, main); } });
     main.innerHTML = LB.LOGO + '<span>Loftboard</span>' + LB.icon('menu');

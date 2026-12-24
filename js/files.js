@@ -42,9 +42,7 @@
     try {
       const text = await file.text();
       for (const f of F.importers) if (await f(file, text)) return;
-      if (F.beforeOpen) await F.beforeOpen();
-      S.fromDoc(JSON.parse(text));
-      if (S.els.length) R.fit();
+      await F.openDoc(JSON.parse(text));
       say('Opened ' + file.name);
     } catch (e) {
       say(e instanceof SyntaxError ? file.name + ' is not a Loftboard file, or it is damaged.' : e.message, true);
@@ -98,8 +96,8 @@
   };
   const toBlob = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture is too big to make. Try a smaller size.'))), 'image/png'));
   F.wrapPng = async (blob) => blob;
-  F.exportPNG = async (els, o) => { try { if (LB.picturesReady) await LB.picturesReady(els); let b = await toBlob(F.toCanvas(els, o)); if (o.embed) b = await F.wrapPng(b, els); F.download(b, safeName() + '.png'); say('PNG saved to your downloads'); } catch (e) { say(e.message, true); } };
-  F.exportSVG = (els, o) => { F.download(new Blob([F.toSVG(els, o)], { type: 'image/svg+xml' }), safeName() + '.svg'); say('SVG saved to your downloads'); };
+  F.exportPNG = async (els, o) => { try { if (LB.picturesReady) await LB.picturesReady(els); let b = await toBlob(F.toCanvas(els, o)); if (o.keep) b = await F.wrapPng(b, els); F.download(b, safeName() + '.png'); say('PNG saved to your downloads'); } catch (e) { say(e.message, true); } };
+  F.exportSVG = (els, o) => { F.download(new Blob([F.toSVG(els, { ...o, meta: o.keep ? F.svgMeta(els) : '' })], { type: 'image/svg+xml' }), safeName() + '.svg'); say('SVG saved to your downloads'); };
   F.copyPNG = async (els, o) => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(F.toCanvas(els, o)) })]);

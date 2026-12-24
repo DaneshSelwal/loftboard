@@ -1,0 +1,11 @@
+{
+  "name": "Loftboard",
+  "short_name": "Loftboard",
+  "description": "A whiteboard for detailed diagrams and clear explanations.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f9fbfa",
+  "theme_color": "#16383a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

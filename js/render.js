@@ -60,7 +60,32 @@
       }
     }
   }
+  // On a very full board, panning and zooming first move a finished picture of it, then redraw once things settle.
+  let snap = null, snapView = null, slow = 0, settle = 0, lastFull = 0, onlyView = false;
+  LB.on('els', () => { onlyView = false; }); LB.on('theme', () => { onlyView = false; });
+  function quick() {
+    if (!onlyView || slow < 11 || !snap || R.presenting || performance.now() - lastFull > 420) return false;
+    const a = snapView, b = S.view, k = b.z / a.z;
+    if (k > 1.8 || k < 0.55 || Math.abs(b.x - a.x * k) > R.w * 0.5 || Math.abs(b.y - a.y * k) > R.h * 0.5) return false;
+    const ctx = bctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = LB.BG[S.theme]; ctx.fillRect(0, 0, base.width, base.height);
+    ctx.setTransform(k, 0, 0, k, (b.x - a.x * k) * dpr, (b.y - a.y * k) * dpr); ctx.drawImage(snap, 0, 0);
+    clearTimeout(settle); settle = setTimeout(() => { onlyView = false; R.redraw(); }, 110);
+    return true;
+  }
   function drawBase() {
+    if (quick()) return;
+    const t0 = performance.now();
+    drawAll();
+    slow = performance.now() - t0; lastFull = performance.now(); R.drawTime = slow;
+    if (slow >= 11) {
+      snap = snap || document.createElement('canvas');
+      if (snap.width !== base.width || snap.height !== base.height) { snap.width = base.width; snap.height = base.height; }
+      const c = snap.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(base, 0, 0); snapView = S.view;
+    }
+    onlyView = false;
+  }
+  function drawAll() {
     const ctx = bctx, v = S.view, seen = R.visible();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = LB.BG[S.theme]; ctx.fillRect(0, 0, R.w, R.h);
@@ -177,7 +202,7 @@
 
   // ---- moving the view ----
   let anim = 0;
-  R.setView = (v) => { S.view = v; LB.emit('view'); };
+  R.setView = (v) => { S.view = v; if (!dirty) onlyView = true; LB.emit('view'); };
   R.stopAnim = () => { cancelAnimationFrame(anim); anim = 0; };
   R.glide = (to, ms) => {
     R.stopAnim();

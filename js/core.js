@@ -12,6 +12,7 @@
   LB.keyFirst = [];
   LB.panelSections = [];
   LB.lateCommands = [];
+  LB.exportButtons = [];
 
   // ---- ids and random ----
   const ABC = 'abcdefghijklmnopqrstuvwxyz0123456789';

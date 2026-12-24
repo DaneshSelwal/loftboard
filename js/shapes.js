@@ -429,6 +429,11 @@
         if (f) { ctx.fillStyle = f; ctx.fill(path); }
         if (s) { ctx.strokeStyle = s; ctx.lineWidth = p.width; ctx.setLineDash(p.dash || []); ctx.stroke(path); }
       } else if (p.k === 'text') {
+        if (p.size * (ctx.getTransform().a || 1) < 2.5 && !el.angle) { // too small to read: draw it as grey lines
+          ctx.fillStyle = LB.color(p.fill[0], p.fill[1], theme) || '#000'; ctx.globalAlpha = op * 0.35;
+          for (const l of p.lines) { const w = l.s.length * p.size * 0.45, x = l.x == null ? p.x : l.x; ctx.fillRect(x - (p.align === 'center' ? w / 2 : p.align === 'right' ? w : 0), l.y - p.size * 0.5, w, p.size * 0.45); }
+          continue;
+        }
         ctx.fillStyle = LB.color(p.fill[0], p.fill[1], theme) || '#000';
         ctx.font = LB.fontCss(p.font, p.size, p.bold);
         ctx.textAlign = p.align; ctx.textBaseline = 'alphabetic';

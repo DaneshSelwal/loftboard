@@ -6,6 +6,8 @@
 <title>Loftboard</title>
 <meta name="description" content="A whiteboard for detailed diagrams and clear explanations.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#16383a">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -26,6 +28,7 @@
 <div id="history" class="chip"></div>
 <div id="zoom" class="chip"></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="spoken" class="unseen" aria-live="polite"></div>
 
 <script src="js/core.js"></script>
 <script src="js/shapes.js"></script>
@@ -43,6 +46,9 @@
 <script src="js/diagram.js"></script>
 <script src="js/library.js"></script>
 <script src="js/search.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/formats.js"></script>
+<script src="js/access.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/sample.js"></script>
 <script src="js/main.js"></script>
