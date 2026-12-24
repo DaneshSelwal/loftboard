@@ -47,7 +47,7 @@
   }, { keys: ['mod+d'], icon: 'copy', group: 'Edit', when: some });
   LB.command('delete', 'Delete', () => {
     // Deleting a frame keeps what is inside it.
-    const only = S.selected().every((e) => e.type === 'frame'), ids = only ? S.sel : new Set([...S.sel].concat(S.els.filter((e) => e.type === 'line' && e.from && e.to && S.sel.has(e.from.id) && S.sel.has(e.to.id)).map((e) => e.id)));
+    const only = S.selected().every((e) => e.type === 'frame'), ids = only ? S.sel : new Set([...S.sel].concat(S.els.filter((e) => e.type === 'line' && e.from && e.to && S.sel.has(e.from.id) && S.sel.has(e.to.id)).map((e) => e.id), [...S.sel].filter((id) => S.get(id).mind).flatMap((id) => LB.mindTree(id))));
     S.set(S.els.filter((e) => !ids.has(e.id) || e.locked), []); S.commit();
   }, { keys: ['delete', 'backspace'], icon: 'trash', group: 'Edit', when: some });
   LB.command('select-all', 'Select everything', () => { S.setTool('select'); S.select(S.els.filter((e) => !e.locked).map((e) => e.id)); }, { keys: ['mod+a'], group: 'Edit' });
@@ -181,8 +181,8 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['new', 'open', 'save', 'export', '-', 'grid', 'snap-grid', 'theme', '-', 'sample', 'help'];
-  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'frame-selection', 'lock', 'unlock', '-', 'delete'];
+  UI.MAIN = ['new', 'open', 'save', 'export', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', '-', 'sample', 'help'];
+  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
   // ---- dialogs ----
@@ -239,7 +239,7 @@
 
   // ---- toolbar ----
   UI.RAIL = [['select', 'hand'], ['rect', 'ellipse', 'diamond'], ['arrow', 'line'], ['pen', 'marker', 'eraser'], ['text', 'sticky']];
-  UI.INSERT = ['tool-callout', 'tool-badge', 'add-table', 'add-code', 'add-picture', '-', 'tool-frame', 'tool-laser', 'tool-spotlight'];
+  UI.INSERT = ['text-diagram', 'mind-map', 'templates', 'icons', '-', 'tool-callout', 'tool-badge', 'add-table', 'add-code', 'add-picture', '-', 'tool-frame', 'tool-laser', 'tool-spotlight'];
   UI.railExtras = []; // functions returning extra buttons
   const basic = (t) => t === 'rect' || t === 'ellipse' || t === 'diamond';
   UI.shapeGrid = (label, value, set) => h('div', { class: 'shapes', role: 'group', 'aria-label': label }, LB.SHAPE_LIST.map((t) => {
@@ -280,7 +280,7 @@
     const k = $('keep'); if (k) k.setAttribute('aria-pressed', String(S.lock));
     LB.emit('rail');
   }
-  UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 150, b); } }); return b; });
+  UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 330, b); } }); return b; });
   UI.topLeft = []; UI.topRight = [];
   function bars() {
     const main = h('button', { class: 'brand', 'aria-label': 'Main menu', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => { const b = main.getBoundingClientRect(); UI.openMenu(UI.MAIN, b.left, b.bottom + 6, main); } });

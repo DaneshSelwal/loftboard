@@ -80,7 +80,7 @@
         const al = p.alpha != null && p.alpha !== 1 ? ` opacity="${p.alpha}"` : '';
         if (p.k === 'path') {
           const f = p.fill && LB.color(p.fill[0], p.fill[1], o.theme), s = p.stroke && LB.color(p.stroke[0], p.stroke[1], o.theme);
-          return `<path d="${p.d}" fill="${esc(f || 'none')}"` + (s ? ` stroke="${esc(s)}" stroke-width="${p.width}"` + (p.dash ? ` stroke-dasharray="${p.dash.join(' ')}"` : '') : '') + al + '/>';
+          return `<path${p.k2 ? ` transform="scale(${p.k2})"` : ''} d="${p.d}" fill="${esc(f || 'none')}"` + (s ? ` stroke="${esc(s)}" stroke-width="${r2(p.width / (p.k2 || 1))}"` + (p.dash ? ` stroke-dasharray="${p.dash.join(' ')}"` : '') : '') + al + '/>';
         }
         if (p.k === 'text') {
           const anchor = { left: 'start', center: 'middle', right: 'end' }[p.align];

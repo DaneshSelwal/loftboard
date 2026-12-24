@@ -410,6 +410,7 @@
   LB.ink = ink;
 
   // ---- drawing on a canvas ----
+  const scalePath = (d, k) => { const q = new Path2D(); q.addPath(new Path2D(d), new DOMMatrix([k, 0, 0, k, 0, 0])); return q; };
   LB.paint = (ctx, el, theme, alpha) => {
     const prims = LB.build(el), op = ((el.opacity == null ? 100 : el.opacity) / 100) * (alpha == null ? 1 : alpha);
     ctx.save();
@@ -423,7 +424,7 @@
     for (const p of prims) {
       ctx.globalAlpha = op * (p.alpha == null ? 1 : p.alpha);
       if (p.k === 'path') {
-        const path = p.p2d || (p.p2d = new Path2D(p.d));
+        const path = p.p2d || (p.p2d = p.k2 ? scalePath(p.d, p.k2) : new Path2D(p.d));
         const f = p.fill && LB.color(p.fill[0], p.fill[1], theme), s = p.stroke && LB.color(p.stroke[0], p.stroke[1], theme);
         if (f) { ctx.fillStyle = f; ctx.fill(path); }
         if (s) { ctx.strokeStyle = s; ctx.lineWidth = p.width; ctx.setLineDash(p.dash || []); ctx.stroke(path); }
@@ -461,6 +462,10 @@
     const b = LB.bounds(el), m = (el.strokeWidth || 0) * 2 + (el.type === 'line' ? 14 : 5);
     if (el.type === 'frame') return { x: b.x - 2, y: b.y - 30, w: b.w + 4, h: b.h + 32 };
     let r = { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m };
+    if (el.text && (el.type === 'icon' || el.type === 'person') && !el.angle) {
+      const a = LB.textArea(el), t = LB.layoutText(el.text, el.font, el.fontSize, a.w, el.bold);
+      r = LB.joinBoxes([r, { x: el.x + a.x + (a.w - t.w) / 2, y: el.y + a.y, w: t.w, h: t.h }]);
+    }
     if (el.type === 'line' && el.text) {
       const l = LB.lineLabelBox(el);
       r = LB.joinBoxes([r, { x: l.x + el.x, y: l.y + el.y, w: l.w, h: l.h }]);

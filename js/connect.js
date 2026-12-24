@@ -139,7 +139,9 @@
       for (const k of [20, 8, 1]) {
         for (const s of sa) for (const t of sb) {
           const p = s ? sidePt(A, s, gapA) : { p: first, d: axisDir(first, refB) }, q = t ? sidePt(B, t, gapB) : { p: last, d: axisDir(last, refA) };
-          const r = elbow(p.p, p.d, q.p, q.d, boxes, { s: s ? Math.max(0, k - gapA) : 0, e: t ? Math.max(0, k - gapB) : 0, k }, soft);
+          // Leave each item far enough to clear its whole box, even where its outline is rounded or slanted.
+          const stub = (el, o) => { const b = LB.bounds(el), out = o.d[0] ? (o.d[0] > 0 ? b.x + b.w : b.x) : o.d[1] > 0 ? b.y + b.h : b.y; return Math.max(0, (out - (o.d[0] ? o.p[0] : o.p[1])) * (o.d[0] || o.d[1]) + k); };
+          const r = elbow(p.p, p.d, q.p, q.d, boxes, { s: s ? stub(A, p) : 0, e: t ? stub(B, q) : 0, k }, soft);
           if (r && (!best || r.cost < best.cost - 1)) best = r;
         }
         if (best) return finish(best.pts);
@@ -186,7 +188,7 @@
   };
 
   // ---- grow: add the next step from a side of a shape ----
-  LB.canGrow = (el) => LB.isShape(el) && !el.locked && !LB.SHAPES[el.type].noGrow;
+  LB.canGrow = (el) => LB.isShape(el) && !el.locked && !el.mind && !LB.SHAPES[el.type].noGrow;
   LB.link = (from, to, more) => LB.make('line', { startHead: 'none', endHead: S.style.endHead === 'none' ? 'arrow' : S.style.endHead, route: 'straight', from, to, ...more });
   LB.grow = (id, side) => {
     const el = S.get(id);

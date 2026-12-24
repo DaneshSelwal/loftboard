@@ -73,7 +73,7 @@
   const okId = (v) => (typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : null);
   S.okId = okId; S.okColor = okColor; S.num = num;
   S.cleaners = {}; // extra checks per item type, added by later features
-  S.KEEP = ['bold', 'locked', 'pressure', 'autoW', 'marker', 'keepRatio'];
+  S.KEEP = ['bold', 'locked', 'pressure', 'autoW', 'marker', 'keepRatio', 'branch'];
   S.clean = (raw) => {
     if (!raw || typeof raw !== 'object') return null;
     const D = DEFAULT_STYLE, isBox = !!LB.SHAPES[raw.type] || raw.type === 'text' || !!S.cleaners[raw.type];
@@ -107,6 +107,7 @@
         if (Array.isArray(raw.ctrl) && raw.ctrl.length === 2 && raw.ctrl.flat().length === 4 && raw.ctrl.flat().every(Number.isFinite)) el.ctrl = raw.ctrl;
       }
     }
+    if (raw.mind && LB.cleanMind(raw.mind)) el.mind = LB.cleanMind(raw.mind);
     if (raw.link && LB.okLink(raw.link)) el.link = LB.okLink(raw.link);
     return S.cleaners[raw.type] ? S.cleaners[raw.type](el, raw) : el;
   };
@@ -130,6 +131,7 @@
         const id = ids.get(b.id || b);
         if (!id) delete c[k]; else c[k] = b.id ? { ...b, id } : id;
       }
+      if (e.mind) c.mind = { ...e.mind, p: ids.get(e.mind.p) || null };
       if (e.link && e.link.startsWith('frame:') && ids.has(e.link.slice(6))) c.link = 'frame:' + ids.get(e.link.slice(6));
       return c;
     });

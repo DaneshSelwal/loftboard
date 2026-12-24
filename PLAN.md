@@ -15,8 +15,8 @@ public release.)
 | 1 | The drawing board | Done |
 | 2 | Smart diagrams | Done |
 | 3 | Explaining and presenting | Done |
-| 4 | Speed: text to diagram, templates, command search | In progress |
-| 5 | Many boards, offline app, import and export | Not started |
+| 4 | Speed: text to diagram, templates, command search | Done |
+| 5 | Many boards, offline app, import and export | In progress |
 | 6 | Working together and public release | Not started |
 
 ## Working rules
@@ -55,6 +55,10 @@ js/input.js       mouse, touch, pen, tools, text editing
 js/db.js          browser database for boards and pictures
 js/explain.js     notes, callouts, tables, code, pictures, frames, links
 js/present.js     slides and full screen
+js/layout.js      automatic layout for flowcharts and trees
+js/diagram.js     text to diagram, tidy up, mind maps
+js/library.js     icons, templates, saved pieces
+js/search.js      command search and find
 js/connect.js     attached arrows, routes, adding the next step
 js/arrange.js     guides, align, groups, lock
 js/icons.js       icons
@@ -123,13 +127,13 @@ js/main.js        starts everything
 ## Stage 4: speed
 
 **Features**
-- [ ] Type text, get a diagram (`Login -> Check password -> Home`), with automatic layout
-- [ ] Tidy up: re-arrange an existing flowchart neatly
-- [ ] Templates: flowchart, mind map, timeline, org chart, system design, comparison, Gantt
-- [ ] Mind map mode: Tab adds a child, Enter adds a sibling
-- [ ] Personal library of reusable pieces
-- [ ] Command search, and find text on the board
-- [ ] Built-in icon set drawn for Loftboard
+- [x] Type text, get a diagram (`Login -> Check password -> Home`), with automatic layout
+- [x] Tidy up: re-arrange an existing flowchart neatly
+- [x] Templates: flowchart, mind map, timeline, org chart, system design, comparison, Gantt
+- [x] Mind map mode: Tab adds a child, Enter adds a sibling
+- [x] Personal library of reusable pieces
+- [x] Command search, and find text on the board
+- [x] Built-in icon set drawn for Loftboard
 
 **Tech:** own layered layout for flowcharts and own tree layout for mind maps, so no packages.
 
@@ -183,6 +187,9 @@ The owner asked for work to continue without questions, so these were decided an
 - **Right-angle arrows avoid other shapes** too, not only the two they join. They re-check their path when a drag ends.
 - **Frames hold whatever sits fully inside them.** There is no hidden membership to manage. Moving a frame moves its contents; deleting a frame keeps them.
 - **Big photos are made smaller** (longest side 2,200 pixels) so boards stay quick.
+- **One text language, two styles.** `A -> B: label` is the main one; simple Mermaid flowcharts are read by the same code. Mermaid groups and styling are skipped, and the app says so.
+- **Text without arrows becomes a mind map**, using the indents.
+- **Mind maps re-arrange only when their ideas change**, so branches moved by hand stay put until then.
 
 ## Not checked yet
 
@@ -196,3 +203,4 @@ The owner asked for work to continue without questions, so these were decided an
 - 2026-12-24: stage 1 finished. Checked in Chrome: drawing, labels, undo and redo of every step, reload, exports.
 - 2026-12-24: stage 2 finished. Checked in Chrome: arrows stay attached when shapes move, turn and resize; a ten-step flow made only with the "next step" buttons; a copied group keeps its connections.
 - 2026-12-24: stage 3 finished. Checked in Chrome: five slides with arrow keys; ten photos saved, reloaded and exported; table cells with Tab; notes, callouts, code.
+- 2026-12-24: stage 4 finished. Checked in Chrome: 11 lines of text became a flowchart with no overlaps and no arrow through a shape; tidy up on a scrambled chart; mind map by keyboard only; saved pieces; no two commands share a shortcut.
