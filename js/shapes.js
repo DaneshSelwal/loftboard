@@ -20,6 +20,8 @@
   LB.BG = { light: '#F9FBFA', dark: '#172423' };
   LB.color = (c, role, theme) => {
     if (!c || c === 'none') return null;
+    if (c === 'paper') return theme === 'dark' ? (role === 'fill' ? '#1E302F' : '#12201F') : '#FFFFFF';
+    if (role === 'marker') { const m = LB.PALETTE[c]; return c === 'gold' ? (theme === 'dark' ? '#8A741B' : '#FFE45C') : m ? m[theme === 'dark' ? 2 : 0] : c; }
     const p = LB.PALETTE[c];
     if (!p) return c;
     return p[(theme === 'dark' ? 2 : 0) + (role === 'fill' ? 1 : 0)];
@@ -330,7 +332,12 @@
 
   // ---- text ----
   /** Area inside an item where its text goes, in the item's own coordinates. */
+  LB.AREA = {}; // own text areas for special items
+  LB.OWN_TEXT = new Set(); // items that draw their own text
+  LB.FIT = {}; // own sizing for special items
+  LB.HIT = {}; // own hit tests for special items
   LB.textArea = (el) => {
+    if (LB.AREA[el.type]) return LB.AREA[el.type](el);
     if (el.type === 'text') return { x: 0, y: 0, w: el.w, h: el.h };
     const s = LB.SHAPES[el.type];
     return s && s.text ? s.text(el.w, el.h, el) : null;
@@ -388,7 +395,7 @@
         if (def.extra) out.push(strokePrim(el, handDrawn(def.extra(el.w, el.h, el), Math.min(1, el.sketch), rnd)));
       }
     }
-    if (el.text && !LB.isLinear(el) && !LB.isEditing(el.id)) {
+    if (el.text && !LB.isLinear(el) && !LB.isEditing(el.id) && !LB.OWN_TEXT.has(el.type)) {
       const a = LB.textArea(el);
       if (a) out.push(textPrim(el, a, LB.layoutText(el.text, el.font, el.fontSize, el.type === 'text' && el.autoW !== false ? 0 : a.w, el.bold)));
     }
@@ -452,6 +459,7 @@
   /** Bounds plus everything that sticks out: line width, arrowheads, labels. */
   LB.paintBounds = (el) => {
     const b = LB.bounds(el), m = (el.strokeWidth || 0) * 2 + (el.type === 'line' ? 14 : 5);
+    if (el.type === 'frame') return { x: b.x - 2, y: b.y - 30, w: b.w + 4, h: b.h + 32 };
     let r = { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m };
     if (el.type === 'line' && el.text) {
       const l = LB.lineLabelBox(el);
@@ -477,6 +485,7 @@
   LB.hit = (el, p, tol) => {
     const b = LB.paintBounds(el);
     if (p[0] < b.x - tol || p[1] < b.y - tol || p[0] > b.x + b.w + tol || p[1] > b.y + b.h + tol) return 0;
+    if (LB.HIT[el.type]) return LB.HIT[el.type](el, p, tol);
     if (LB.hasPoints(el)) {
       const q = [p[0] - el.x, p[1] - el.y];
       if (el.type === 'line' && el.text) {
@@ -528,6 +537,7 @@
   };
   /** Make the box fit its text: free text hugs it, shapes only ever grow taller. */
   LB.fitText = (el) => {
+    if (LB.FIT[el.type]) return LB.FIT[el.type](el);
     if (el.type === 'text') {
       const auto = el.autoW !== false, t = LB.layoutText(el.text || ' ', el.font, el.fontSize, auto ? 0 : el.w, el.bold);
       const w = auto ? Math.max(8, Math.ceil(t.w) + 2) : el.w;

@@ -69,11 +69,11 @@
   // ---- checking items that come from a file or the clipboard ----
   const num = (v, d, lo, hi) => (Number.isFinite(v) ? LB.clamp(v, lo == null ? -1e7 : lo, hi == null ? 1e7 : hi) : d);
   const one = (v, list, d) => (list.includes(v) ? v : d);
-  const okColor = (v, d) => (v === 'none' || LB.PALETTE[v] || /^#[0-9a-f]{3,8}$/i.test(v || '') ? v : d);
+  const okColor = (v, d) => (v === 'none' || v === 'paper' || LB.PALETTE[v] || /^#[0-9a-f]{3,8}$/i.test(v || '') ? v : d);
   const okId = (v) => (typeof v === 'string' && /^[\w-]{1,64}$/.test(v) ? v : null);
   S.okId = okId; S.okColor = okColor; S.num = num;
   S.cleaners = {}; // extra checks per item type, added by later features
-  S.KEEP = ['bold', 'locked', 'pressure', 'autoW'];
+  S.KEEP = ['bold', 'locked', 'pressure', 'autoW', 'marker', 'keepRatio'];
   S.clean = (raw) => {
     if (!raw || typeof raw !== 'object') return null;
     const D = DEFAULT_STYLE, isBox = !!LB.SHAPES[raw.type] || raw.type === 'text' || !!S.cleaners[raw.type];
@@ -107,7 +107,8 @@
         if (Array.isArray(raw.ctrl) && raw.ctrl.length === 2 && raw.ctrl.flat().length === 4 && raw.ctrl.flat().every(Number.isFinite)) el.ctrl = raw.ctrl;
       }
     }
-    return S.cleaners[raw.type] ? S.cleaners[raw.type](el, raw) : S.cleaners['*'] ? S.cleaners['*'](el, raw) : el;
+    if (raw.link && LB.okLink(raw.link)) el.link = LB.okLink(raw.link);
+    return S.cleaners[raw.type] ? S.cleaners[raw.type](el, raw) : el;
   };
   S.cleanAll = (list) => {
     const seen = new Set();
@@ -129,6 +130,7 @@
         const id = ids.get(b.id || b);
         if (!id) delete c[k]; else c[k] = b.id ? { ...b, id } : id;
       }
+      if (e.link && e.link.startsWith('frame:') && ids.has(e.link.slice(6))) c.link = 'frame:' + ids.get(e.link.slice(6));
       return c;
     });
   };
@@ -142,25 +144,22 @@
     S.grid = ['dots', 'lines', 'none'].includes(doc.grid) ? doc.grid : 'dots';
     S.view = { x: num(v.x, 0), y: num(v.y, 0), z: num(v.z, 1, 0.1, 8) };
     S.sel = new Set();
+    S.takeAssets(doc.assets);
     S.set(S.cleanAll(doc.items));
     S.resetHistory();
     LB.emit('doc'); LB.emit('sel'); LB.emit('view'); LB.emit('commit');
   };
-  const KEY = 'loftboard.board', PREFS = 'loftboard.prefs';
+  const PREFS = 'loftboard.prefs';
   let timer = 0, warned = false;
-  S.disk = {
-    save() { localStorage.setItem(KEY, JSON.stringify(S.toDoc())); },
-    load() { const t = localStorage.getItem(KEY); return t ? JSON.parse(t) : null; },
-  };
+  S.disk = { save() {}, async load() { return null; } }; // replaced by db.js
   S.saveNow = () => {
     clearTimeout(timer); timer = 0;
-    try { S.disk.save(); warned = false; LB.emit('saved'); }
-    catch (e) {
+    new Promise((ok) => ok(S.disk.save())).then(() => { warned = false; LB.emit('saved'); }).catch(() => {
       if (!warned) LB.emit('toast', { text: 'This board is too big to autosave here. Use Save to keep it in a file.', bad: true });
       warned = true;
-    }
+    });
   };
-  S.saveSoon = () => { clearTimeout(timer); timer = setTimeout(S.saveNow, 400); };
+  S.saveSoon = () => { if (!S.ready) return; clearTimeout(timer); timer = setTimeout(S.saveNow, 400); };
   S.savePrefs = () => {
     try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid })); } catch (e) { /* storage is off */ }
   };

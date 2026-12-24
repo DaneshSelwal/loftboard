@@ -3,6 +3,7 @@
   'use strict';
   const LB = window.LB, S = LB.store, R = LB.view;
   const I = (LB.input = { last: null, space: false });
+  LB.HANDLE_DRAG = {}; // drags for special handles
   const pointers = new Map();
   let action = null, pinch = null, lastTap = { t: 0, p: [0, 0] };
 
@@ -146,9 +147,9 @@
               out = { ...LB.resized(el, w, lt.h, hx, 1), autoW: false };
             }
           } else {
-            if ((ev.shiftKey || el.keepRatio) && h.hx && h.hy) { const s = Math.max(w / el.w, t / el.h); w = el.w * s; t = el.h * s; }
+            if (ev.shiftKey !== !!el.keepRatio && h.hx && h.hy) { const s = Math.max(w / el.w, t / el.h); w = el.w * s; t = el.h * s; }
             out = LB.resized(el, w, t, hx, hy);
-            if (LB.onResize) out = LB.onResize(el, out);
+            if (LB.onResize) out = LB.onResize(el, out, hx, hy);
           }
           S.patch([el.id], () => out);
           return;
@@ -237,7 +238,8 @@
           S.set(start.concat([{ ...el, x: a[0] - w / 2, y: a[1] - h / 2, w, h }]), [el.id]);
         }
         if (LB.afterMake) LB.afterMake(el.id);
-        S.commit(); doneTool();
+        S.commit(); if (!LB.SHAPES[type].stay) doneTool();
+        if (type === 'sticky' || type === 'callout') LB.editor.open(el.id);
       },
       cancel() { S.set(start, []); },
     };
@@ -369,7 +371,7 @@
     arrow: (e) => drawLine(e, true), line: (e) => drawLine(e, false),
     select(e) {
       const h = handleAt(e);
-      if (h) return h.id === 'size' ? resize(e, h) : h.id === 'rotate' ? rotate(e) : dragPoint(e, h);
+      if (h) return LB.HANDLE_DRAG[h.id] ? LB.HANDLE_DRAG[h.id](e, h) : h.id === 'size' ? resize(e, h) : h.id === 'rotate' ? rotate(e) : dragPoint(e, h);
       const g = growAt(e);
       if (g) return growOrPull(e, g);
       const hit = LB.pick(pt(e));
@@ -463,7 +465,7 @@
     S.select([hit.el.id]);
     if (LB.canEdit(hit.el)) LB.editor.open(hit.el.id);
   }
-  LB.canEdit = (el) => !el.locked && (el.type === 'text' || el.type === 'line' || !!(LB.SHAPES[el.type] && LB.SHAPES[el.type].text));
+  LB.canEdit = (el) => !el.locked && (el.type === 'text' || el.type === 'line' || el.type === 'code' || el.type === 'table' || el.type === 'frame' || !!(LB.SHAPES[el.type] && LB.SHAPES[el.type].text));
 
   function wheel(e) {
     e.preventDefault();
@@ -490,19 +492,22 @@
   };
 
   // ---- text editor: a real text box laid exactly over the item ----
-  const E = (LB.editor = { id: null });
+  const E = (LB.editor = { id: null, slot: null, keyHooks: [] });
   let box = null, fresh = false, before = null;
   LB.isEditing = (id) => (id ? E.id === id : !!E.id);
   S.holdCommit = () => !!E.id;
-  E.open = (id, isNew) => {
+  // A table is edited one cell at a time, so text is read and written through a slot.
+  const read = (el) => (E.slot ? el.cells[E.slot.r][E.slot.c] : el.text);
+  const write = (el, t) => (E.slot ? { ...el, cells: el.cells.map((r, i) => (i === E.slot.r ? r.map((c, j) => (j === E.slot.c ? t : c)) : r)) } : { ...el, text: t });
+  E.open = (id, isNew, slot) => {
     if (E.id) E.close();
     const el = S.get(id);
     if (!el) return;
-    E.id = id; fresh = !!isNew; before = el.text;
-    box = LB.h('textarea', { class: 'text-editor', spellcheck: 'false', 'aria-label': 'Text', rows: 1, value: el.text });
+    E.id = id; E.slot = el.type === 'table' ? slot || { r: 0, c: 0 } : null; fresh = !!isNew; before = read(el);
+    box = LB.h('textarea', { class: 'text-editor', spellcheck: 'false', 'aria-label': 'Text', rows: 1, value: before });
     box.addEventListener('input', () => {
       S.patch([id], (x) => {
-        const y = { ...x, text: box.value };
+        const y = write(x, box.value);
         return y.type === 'line' ? y : LB.fitText(y);
       });
       place();
@@ -511,7 +516,7 @@
       e.stopPropagation();
       if (e.isComposing) return;
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); E.close(); }
-      else if (E.onKey && E.onKey(e, S.get(id))) e.preventDefault();
+      else for (const f of E.keyHooks) if (f(e, S.get(id), box)) { e.preventDefault(); break; }
     });
     box.addEventListener('blur', () => setTimeout(() => { if (box && document.activeElement !== box && !(document.activeElement && document.activeElement.closest('.inspector'))) E.close(); }, 0));
     document.getElementById('editor-layer').append(box);
@@ -524,10 +529,10 @@
     if (!el || !box) return;
     const z = S.view.z, css = box.style;
     let area, origin, angle = 0, align = el.align;
-    const free = el.type === 'text', auto = free && el.autoW !== false;
+    const free = el.type === 'text' || el.type === 'code', auto = (free && el.autoW !== false) || el.type === 'frame', bold = el.bold || (E.slot && el.header && E.slot.r === 0), text = read(el);
     if (el.type === 'line') { const b = LB.lineLabelBox(el); area = { x: b.x + 5, y: b.y + 1, w: b.w - 10, h: b.h - 2 }; origin = [el.x, el.y]; align = 'center'; }
-    else { area = LB.textArea(el); origin = [el.x, el.y]; angle = el.angle || 0; }
-    const t = LB.layoutText(el.text || ' ', el.font, el.fontSize, auto ? 0 : el.type === 'line' ? 220 : area.w, el.bold);
+    else { area = E.slot ? LB.cellArea(el, E.slot) : LB.textArea(el); origin = [el.x, el.y]; angle = el.angle || 0; }
+    const t = LB.layoutText(text || ' ', el.font, el.fontSize, auto ? 0 : el.type === 'line' ? 220 : area.w, bold);
     const w = Math.max(auto || el.type === 'line' ? t.w + el.fontSize * 0.6 : area.w, 8), va = free ? 'top' : el.vAlign;
     let x = area.x, y = area.y + (va === 'top' ? 0 : va === 'bottom' ? area.h - t.h : (area.h - t.h) / 2);
     if (auto || el.type === 'line') x += align === 'center' ? (area.w - w) / 2 : align === 'right' ? area.w - w : 0;
@@ -535,28 +540,29 @@
     let p = [origin[0] + x, origin[1] + y];
     if (c) p = LB.rotAbout(p, c, angle);
     const s = R.toScreen(p);
-    css.font = LB.fontCss(el.font, el.fontSize, el.bold);
+    css.font = LB.fontCss(el.font, el.fontSize, bold);
     css.lineHeight = el.fontSize * LB.LINE + 'px';
     css.width = w + 'px'; css.height = t.h + 2 + 'px'; css.textAlign = align;
     css.whiteSpace = auto ? 'pre' : 'pre-wrap';
-    css.color = LB.color(LB.inkOf(el), 'line', S.theme) || LB.color('ink', 'line', S.theme);
+    css.color = LB.color(E.slot ? el.textColor || 'ink' : LB.inkOf(el), 'line', S.theme) || LB.color('ink', 'line', S.theme);
     css.transform = `translate(${s[0]}px,${s[1]}px) rotate(${angle}rad) scale(${z})`;
   }
   E.close = () => {
     if (!E.id) return;
-    const id = E.id, el = S.get(id), b = box;
-    E.id = null; box = null;
-    b.remove();
+    const id = E.id, el = S.get(id), b = box, now = el ? read(el) : '';
+    b.remove(); box = null;
     if (el) {
-      const text = el.type === 'text' ? el.text.replace(/\s+$/, '') : el.text.trim();
+      const text = el.type === 'text' || el.type === 'code' ? now.replace(/\s+$/, '') : now.trim(), slot = E.slot;
+      E.id = null;
       if (el.type === 'text' && !text) {
         if (fresh) S.revert(); else { S.set(S.els.filter((x) => x.id !== id), []); S.commit(); }
       } else if (text === before && !fresh) { LB.dropCache(el); S.commit(); }
       else {
-        S.patch([id], (x) => (x.type === 'line' ? { ...x, text } : LB.fitText({ ...x, text })));
+        S.patch([id], (x) => (x.type === 'line' ? { ...x, text } : LB.fitText(slot ? { ...write(x, text) } : { ...x, text })));
         S.commit();
       }
     }
+    E.id = null; E.slot = null;
     LB.emit('sel'); R.redraw();
   };
   LB.on('frame', place);

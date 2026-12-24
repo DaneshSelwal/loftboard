@@ -132,3 +132,16 @@ dialog p { margin: 0 0 16px; } .row { display: flex; gap: 8px; } .row.end { just
 .menu.pop { min-width: 0; padding: 8px; } .menu.pop .shapes { grid-template-columns: repeat(4, 44px); } .menu.pop .shapes button { width: auto; height: 42px; }
 #more-shapes i { position: absolute; right: 4px; bottom: 4px; border: 3px solid; border-color: transparent currentColor currentColor transparent; opacity: .7; }
 .acts.top { border-top: 0; padding-top: 0; justify-content: flex-start; } .swap { margin-bottom: 13px; }
+
+/* explaining and presenting */
+.btn.slim { height: 31px; padding: 0 8px; font-size: 13px; } .btn:disabled { opacity: .4; cursor: default; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .check { display: flex; align-items: center; gap: 8px; cursor: pointer; } .check input { accent-color: var(--mark); width: 16px; height: 16px; }
+.btn.with-icon { display: inline-flex; align-items: center; gap: 7px; padding-left: 11px; } .btn.with-icon svg { width: 17px; height: 17px; }
+.inspector input[type=url], .inspector .stack select { width: 100%; }
+body.presenting #top-left, body.presenting #top-right, body.presenting #rail, body.presenting .chip, body.presenting .inspector, body.presenting #welcome { display: none !important; }
+#present-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 13px; background: var(--hull); color: #fff; opacity: .5; transition: opacity .15s; }
+#present-bar:hover, #present-bar:focus-within { opacity: 1; }
+#present-bar button { display: grid; place-items: center; width: 38px; height: 34px; border: 0; border-radius: 9px; background: none; color: var(--hull-ink); cursor: pointer; }
+#present-bar button:hover { background: var(--hull-2); color: #fff; } #present-bar button[aria-pressed=true] { background: var(--brass); color: #1c2b16; }
+#present-bar span { min-width: 58px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 6px; }
+@media (max-width: 700px) { #top-right .with-icon { display: none; } }

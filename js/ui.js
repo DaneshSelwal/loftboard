@@ -46,7 +46,8 @@
     F.insert(S.els.filter((e) => ids.has(e.id)).map((e) => LB.moved(e, 20, 20)), null, true);
   }, { keys: ['mod+d'], icon: 'copy', group: 'Edit', when: some });
   LB.command('delete', 'Delete', () => {
-    const ids = new Set(LB.withChildren ? LB.withChildren([...S.sel]) : S.sel);
+    // Deleting a frame keeps what is inside it.
+    const only = S.selected().every((e) => e.type === 'frame'), ids = only ? S.sel : new Set([...S.sel].concat(S.els.filter((e) => e.type === 'line' && e.from && e.to && S.sel.has(e.from.id) && S.sel.has(e.to.id)).map((e) => e.id)));
     S.set(S.els.filter((e) => !ids.has(e.id) || e.locked), []); S.commit();
   }, { keys: ['delete', 'backspace'], icon: 'trash', group: 'Edit', when: some });
   LB.command('select-all', 'Select everything', () => { S.setTool('select'); S.select(S.els.filter((e) => !e.locked).map((e) => e.id)); }, { keys: ['mod+a'], group: 'Edit' });
@@ -102,7 +103,7 @@
     if (k === ' ') k = 'space';
     return (e.metaKey || e.ctrlKey ? 'mod+' : '') + (e.shiftKey ? 'shift+' : '') + (e.altKey ? 'alt+' : '') + k;
   };
-  UI.keyHooks = []; // features may take a key first by returning true
+  UI.keyHooks = LB.keyFirst; // features may take a key first by returning true
   function onKey(e) {
     if (e.isComposing || (e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable]'))) return;
     if (document.querySelector('dialog[open]')) return;
@@ -181,7 +182,7 @@
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
   UI.MAIN = ['new', 'open', 'save', 'export', '-', 'grid', 'snap-grid', 'theme', '-', 'sample', 'help'];
-  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'lock', 'unlock', '-', 'delete'];
+  UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'frame-selection', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
   // ---- dialogs ----
@@ -237,7 +238,8 @@
   };
 
   // ---- toolbar ----
-  UI.RAIL = [['select', 'hand'], ['rect', 'ellipse', 'diamond'], ['arrow', 'line', 'pen'], ['text', 'eraser']];
+  UI.RAIL = [['select', 'hand'], ['rect', 'ellipse', 'diamond'], ['arrow', 'line'], ['pen', 'marker', 'eraser'], ['text', 'sticky']];
+  UI.INSERT = ['tool-callout', 'tool-badge', 'add-table', 'add-code', 'add-picture', '-', 'tool-frame', 'tool-laser', 'tool-spotlight'];
   UI.railExtras = []; // functions returning extra buttons
   const basic = (t) => t === 'rect' || t === 'ellipse' || t === 'diamond';
   UI.shapeGrid = (label, value, set) => h('div', { class: 'shapes', role: 'group', 'aria-label': label }, LB.SHAPE_LIST.map((t) => {
@@ -273,9 +275,12 @@
       if (extra) lastShape = S.tool;
       m.innerHTML = LB.shapeIcon(lastShape) + '<i></i>'; m.setAttribute('aria-pressed', String(!!extra));
     }
+    const ins = $('insert');
+    if (ins) { const on = UI.INSERT.includes('tool-' + S.tool); ins.setAttribute('aria-pressed', String(on)); ins.innerHTML = LB.icon(on ? S.tool : 'plus'); }
     const k = $('keep'); if (k) k.setAttribute('aria-pressed', String(S.lock));
     LB.emit('rail');
   }
+  UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 150, b); } }); return b; });
   UI.topLeft = []; UI.topRight = [];
   function bars() {
     const main = h('button', { class: 'brand', 'aria-label': 'Main menu', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => { const b = main.getBoundingClientRect(); UI.openMenu(UI.MAIN, b.left, b.bottom + 6, main); } });
@@ -291,7 +296,7 @@
     $('top-left').replaceChildren(main, ...UI.topLeft.map((f) => f()), name);
     const theme = UI.button('theme');
     LB.on('theme', () => { theme.innerHTML = LB.icon(S.theme === 'dark' ? 'sun' : 'moon'); });
-    $('top-right').replaceChildren(...UI.topRight.map((f) => f()), theme, UI.button('help'), h('button', { class: 'btn main', onclick: () => LB.run('export') }, 'Export'));
+    $('top-right').replaceChildren(...UI.topRight.map((f) => f()), theme, UI.button('help'), h('button', { class: 'btn with-icon', 'data-tip': tipFor(C.present), onclick: () => LB.run('present') }, h('span', { icon: 'play' }), 'Present'), h('button', { class: 'btn main', onclick: () => LB.run('export') }, 'Export'));
     const un = UI.button('undo'), re = UI.button('redo');
     const hist = () => { un.disabled = !S.canUndo(); re.disabled = !S.canRedo(); };
     LB.on('commit', hist); hist();
@@ -304,8 +309,8 @@
 
   // ---- style panel ----
   let busy = false, drawn = '';
-  const HAS_STYLE = { rect: 1, ellipse: 1, diamond: 1, arrow: 1, line: 1, pen: 1, text: 1 };
-  UI.toolStyled = (t) => !!HAS_STYLE[t] || !!LB.SHAPES[t];
+  const HAS_STYLE = { arrow: 1, line: 1, pen: 1, text: 1, marker: 1 };
+  UI.toolStyled = (t) => !!HAS_STYLE[t] || LB.SHAPE_LIST.includes(t) || t === 'callout';
   const targets = () => S.selected().filter((e) => !e.locked);
   /** Change the style of the selection, and of whatever is drawn next. */
   UI.apply = (patch, live) => {
@@ -328,8 +333,8 @@
     if (k === 'fill' || k === 'fillStyle') return e.type !== 'text';
     return true;
   };
-  const kind = (e) => (e.type === 'line' ? 'line' : e.type === 'draw' ? 'pen' : e.type === 'text' ? 'text' : LB.SHAPES[e.type] ? 'shape' : e.type);
-  const toolKind = () => (S.tool === 'arrow' || S.tool === 'line' ? 'line' : S.tool === 'pen' ? 'pen' : S.tool === 'text' ? 'text' : 'shape');
+  const kind = (e) => (e.type === 'line' ? 'line' : e.type === 'draw' ? 'pen' : e.type === 'text' ? 'text' : LB.SHAPES[e.type] && e.type !== 'badge' ? 'shape' : e.type);
+  const toolKind = () => (S.tool === 'arrow' || S.tool === 'line' ? 'line' : S.tool === 'pen' || S.tool === 'marker' ? 'pen' : S.tool === 'text' ? 'text' : 'shape');
   const swatches = (label, value, set, role, none) => {
     const dark = S.theme === 'dark', list = (none ? ['none'] : []).concat(Object.keys(LB.PALETTE));
     const custom = value && value[0] === '#';
@@ -347,39 +352,39 @@
     return h('div', { class: 'slider' }, i, out);
   };
   const sec = (label, ...c) => h('section', {}, h('h3', {}, label), c);
-  UI.sections = []; // extra sections: (kinds, selected, get, apply) -> element or null
+  UI.sections = LB.panelSections; // extra sections: (kinds, selected, get, apply) -> element or null
   function panel(force) {
     const box = $('inspector');
     if (busy && !force) return;
     const els = targets(), show = els.length || (S.tool !== 'select' && UI.toolStyled(S.tool)) || (!els.length && S.sel.size);
     if (!show || R.presenting) { box.hidden = true; drawn = ''; return; }
-    const src = els.length ? els : [LB.make(LB.SHAPES[S.tool] ? S.tool : { pen: 'draw', arrow: 'line' }[S.tool] || (S.tool === 'select' ? 'rect' : LB.SHAPES[S.tool] || S.tool === 'text' || S.tool === 'line' ? S.tool : 'rect'), S.tool === 'arrow' ? { startHead: S.style.startHead, endHead: S.style.endHead } : {})];
+    const src = els.length ? els : [LB.make(LB.SHAPES[S.tool] ? S.tool : { pen: 'draw', marker: 'draw', arrow: 'line' }[S.tool] || (S.tool === 'select' ? 'rect' : LB.SHAPES[S.tool] || S.tool === 'text' || S.tool === 'line' ? S.tool : 'rect'), S.tool === 'arrow' ? { startHead: S.style.startHead, endHead: S.style.endHead } : {})];
     const get = (k) => { const v = src.map((e) => e[k]).filter((x) => x !== undefined); return v.every((x) => x === v[0]) ? v[0] : null; };
     const kinds = new Set(els.length ? els.map(kind) : [toolKind()]), has = (...k) => k.some((x) => kinds.has(x));
-    const sig = JSON.stringify([S.theme, [...kinds], S.tool, [...S.sel], els.map((e) => ({ ...e, x: 0, y: 0, w: 0, h: 0, points: 0, seed: 0, text: !!e.text, from: 0, to: 0, ctrl: 0, src: 0 }))].concat(els.length ? [] : [S.style]));
+    const sig = JSON.stringify([S.theme, [...kinds], S.tool, [...S.sel], els.map((e) => ({ ...e, x: 0, y: 0, w: 0, h: 0, points: 0, seed: 0, tail: 0, cells: 0, text: !!e.text, from: 0, to: 0, ctrl: 0, src: 0 }))].concat(els.length ? [] : [S.style]));
     if (sig === drawn && !force) return;
     drawn = sig;
     const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null, scroll = box.scrollTop;
     const seg = (label, key, opts) => UI.segments(label, opts, get(key), (v) => UI.apply({ [key]: v }));
-    const locked = S.sel.size && !els.length, boxy = has('shape'), drawnKinds = has('shape', 'line', 'pen'), wordy = src.some((e) => e.type === 'text' || e.text) || kinds.has('text');
+    const locked = S.sel.size && !els.length, boxy = has('shape'), drawnKinds = has('shape', 'line', 'pen', 'table'), wordy = src.some((e) => e.type === 'text' || e.text) || kinds.has('text') || kinds.has('table');
     const shapes = els.filter((e) => LB.SHAPE_LIST.includes(e.type)), n = S.sel.size > 1 ? LB.units().length : 0;
     const out = locked ? [h('p', { class: 'note' }, 'This is locked.'), h('button', { class: 'btn', style: 'margin:10px 0 14px', onclick: () => LB.run('unlock') }, 'Unlock')] : [
       n > 1 && sec('Line up', h('div', { class: 'acts top' }, ['align-left', 'align-center', 'align-right', 'align-top', 'align-middle', 'align-bottom', 'spread-h', 'spread-v'].filter((id) => C[id].when()).map((id) => UI.button(id)))),
       shapes.length > 0 && shapes.length === els.length && h('details', { class: 'swap', open: UI.swapOpen, ontoggle: (e) => { UI.swapOpen = e.target.open; } }, h('summary', {}, 'Change shape'), UI.shapeGrid('Shape', get('type'), (t) => { S.patch(shapes.map((e) => e.id), (e) => LB.fitText({ ...e, type: t })); S.commit(); })),
-      (drawnKinds || has('text')) && sec(has('text') && kinds.size === 1 ? 'Colour' : 'Line colour', swatches('Line colour', get('stroke'), (v, live) => UI.apply({ stroke: v }, live), 'line')),
-      (boxy || (has('pen', 'line') && get('fill') && get('fill') !== 'none')) && sec('Fill', swatches('Fill', get('fill'), (v, live) => UI.apply({ fill: v }, live), 'fill', true),
+      (drawnKinds || has('text', 'badge')) && sec(has('text', 'badge') && kinds.size === 1 ? 'Colour' : 'Line colour', swatches('Line colour', get('stroke'), (v, live) => UI.apply({ stroke: v }, live), 'line')),
+      (boxy || has('table') || (has('pen', 'line') && get('fill') && get('fill') !== 'none')) && sec('Fill', swatches('Fill', get('fill'), (v, live) => UI.apply({ fill: v }, live), 'fill', true),
         get('fill') !== 'none' && seg('Fill pattern', 'fillStyle', [['solid', 'Solid', 'fsolid'], ['hatch', 'Lines', 'fhatch'], ['cross', 'Crossed lines', 'fcross']])),
       drawnKinds && sec('Line', seg('Thickness', 'strokeWidth', [[1, 'Thin', 'w1'], [2, 'Medium', 'w2'], [4, 'Thick', 'w4'], [8, 'Extra thick', 'w8']]),
-        has('shape', 'line') && seg('Line style', 'strokeStyle', [['solid', 'Solid', 'solid'], ['dashed', 'Dashed', 'dashed'], ['dotted', 'Dotted', 'dotted']])),
-      has('shape', 'line') && sec('Drawn', seg('Drawn', 'sketch', [[0, 'Crisp', 'crisp'], [1, 'Relaxed', 'relaxed'], [2, 'Sketchy', 'rough']]),
-        src.some((e) => ['rect', 'diamond', 'line'].includes(e.type) || (LB.SHAPES[e.type] && LB.SHAPES[e.type].corners)) && seg('Corners', 'corner', [['sharp', 'Sharp corners', 'sharp'], ['round', 'Round corners', 'round']])),
+        has('shape', 'line', 'table') && seg('Line style', 'strokeStyle', [['solid', 'Solid', 'solid'], ['dashed', 'Dashed', 'dashed'], ['dotted', 'Dotted', 'dotted']])),
+      has('shape', 'line', 'table') && sec('Drawn', seg('Drawn', 'sketch', [[0, 'Crisp', 'crisp'], [1, 'Relaxed', 'relaxed'], [2, 'Sketchy', 'rough']]),
+        src.some((e) => ['rect', 'diamond', 'line', 'table', 'image'].includes(e.type) || (LB.SHAPES[e.type] && LB.SHAPES[e.type].corners)) && seg('Corners', 'corner', [['sharp', 'Sharp corners', 'sharp'], ['round', 'Round corners', 'round']])),
       has('line') && sec('Path', seg('Path', 'route', [['straight', 'Straight', 'straight'], ['curve', 'Curved', 'curve'], ...(LB.bindAt ? [['elbow', 'Right angles', 'elbow']] : [])])),
       has('line') && sec('Ends', h('div', { class: 'ends' }, ['startHead', 'endHead'].map((k) => {
         const s = h('select', { 'aria-label': k === 'startHead' ? 'Start of line' : 'End of line', 'data-k': k }, Object.entries(LB.HEADS).map(([v, n]) => h('option', { value: v }, n)));
         s.value = get(k) || 'none'; s.addEventListener('change', () => UI.apply({ [k]: s.value }));
         return s;
       }))),
-      wordy && sec('Text', h('div', { class: 'ends' }, (() => {
+      wordy && !has('code', 'frame', 'badge') && sec('Text', h('div', { class: 'ends' }, (() => {
         const s = h('select', { 'aria-label': 'Font', 'data-k': 'font' }, Object.entries(LB.FONTS).map(([v, f]) => h('option', { value: v }, f.name)));
         s.value = get('font'); s.addEventListener('change', () => UI.apply({ font: s.value }));
         return s;

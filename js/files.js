@@ -16,7 +16,7 @@
   let handle = null;
   LB.on('doc', () => { handle = null; });
   F.save = async (asNew) => {
-    const blob = new Blob([JSON.stringify(S.toDoc())], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...S.toDoc(), assets: S.assetsFor(S.els) })], { type: 'application/json' });
     if (window.showSaveFilePicker) {
       try {
         if (!handle || asNew) handle = await showSaveFilePicker({ suggestedName: safeName() + '.loft', types: [{ description: 'Loftboard file', accept: { 'application/json': ['.loft'] } }] });
@@ -98,7 +98,7 @@
   };
   const toBlob = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture is too big to make. Try a smaller size.'))), 'image/png'));
   F.wrapPng = async (blob) => blob;
-  F.exportPNG = async (els, o) => { try { let b = await toBlob(F.toCanvas(els, o)); if (o.embed) b = await F.wrapPng(b, els); F.download(b, safeName() + '.png'); say('PNG saved to your downloads'); } catch (e) { say(e.message, true); } };
+  F.exportPNG = async (els, o) => { try { if (LB.picturesReady) await LB.picturesReady(els); let b = await toBlob(F.toCanvas(els, o)); if (o.embed) b = await F.wrapPng(b, els); F.download(b, safeName() + '.png'); say('PNG saved to your downloads'); } catch (e) { say(e.message, true); } };
   F.exportSVG = (els, o) => { F.download(new Blob([F.toSVG(els, o)], { type: 'image/svg+xml' }), safeName() + '.svg'); say('SVG saved to your downloads'); };
   F.copyPNG = async (els, o) => {
     try {
@@ -111,7 +111,7 @@
   let inner = null;
   const pack = () => {
     const ids = new Set(LB.withChildren ? LB.withChildren([...S.sel]) : S.sel), els = S.els.filter((e) => ids.has(e.id));
-    return els.length ? { json: JSON.stringify({ app: 'loftboard', items: els }), text: els.map((e) => e.text).filter(Boolean).join('\n') } : null;
+    return els.length ? { json: JSON.stringify({ app: 'loftboard', items: els, assets: S.assetsFor(els) }), text: els.map((e) => e.text).filter(Boolean).join('\n') } : null;
   };
   const inField = (e) => e.target instanceof Element && e.target.closest('input,textarea,[contenteditable]');
   F.insert = (els, at, keepPlace) => {
@@ -155,7 +155,7 @@
     const d = e.clipboardData, m = /data-loftboard="([^"]+)"/.exec(d.getData('text/html'));
     e.preventDefault();
     if (m) {
-      try { const els = S.cleanAll(JSON.parse(decodeURIComponent(m[1])).items); if (els.length) { F.insert(els); return; } } catch (x) { /* treat it as plain text */ }
+      try { const data = JSON.parse(decodeURIComponent(m[1])); S.takeAssets(data.assets); const els = S.cleanAll(data.items); if (els.length) { F.insert(els); return; } } catch (x) { /* treat it as plain text */ }
     }
     for (const f of F.pasters) if (f(d)) return;
     const t = d.getData('text/plain');

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LB = window.LB, S = LB.store;
-  const R = (LB.view = { w: 0, h: 0, fade: new Set(), marquee: null, guides: [], overlays: [], under: [], dropOn: null });
+  const R = (LB.view = { w: 0, h: 0, fade: new Set(), marquee: null, guides: [], overlays: [], under: [], dropOn: null, extraHandles: {} });
   let base, top, bctx, tctx, dpr = 1, dirty = false, topDirty = false;
 
   R.init = () => {
@@ -115,10 +115,11 @@
       out.push({ id, hx, hy, x: s[0], y: s[1] });
     };
     const big = (n) => n * S.view.z > 34, text = el && el.type === 'text';
+    if (el && R.extraHandles[el.type]) for (const x of R.extraHandles[el.type](el)) { const s = R.toScreen(x.p); out.push({ ...x, x: s[0], y: s[1] }); }
     for (const [hx, hy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('size', hx, hy);
-    if (el) {
+    if (el && !el.keepRatio && el.type !== 'code') {
       if (big(f.h) || text) { put('size', 1, 0); put('size', -1, 0); }
-      if (big(f.w) && !text) { put('size', 0, -1); put('size', 0, 1); }
+      if (big(f.w) && !text) { if (el.type !== 'table') put('size', 0, -1); put('size', 0, 1); }
     }
     if (!(el && el.noRotate)) {
       const k = 17 / S.view.z, s = R.toScreen(LB.rotAbout([f.x + f.w + m + k, f.y - m - k], c, f.angle));
@@ -157,7 +158,7 @@
       ctx.beginPath();
       if (h.id === 'size') ctx.roundRect(h.x - 4.5, h.y - 4.5, 9, 9, 2);
       else ctx.arc(h.x, h.y, h.id === 'mid' ? 3.5 : 5, 0, 7);
-      ctx.fillStyle = h.id === 'mid' ? mark : h.id === 'rotate' ? '#F0B93A' : paper;
+      ctx.fillStyle = h.id === 'mid' ? mark : h.id === 'rotate' || h.id === 'tail' || h.id === 'col' ? '#F0B93A' : paper;
       ctx.globalAlpha = h.id === 'mid' ? 0.45 : 1; ctx.fill(); ctx.globalAlpha = 1;
       if (h.id !== 'mid') ctx.stroke();
     }

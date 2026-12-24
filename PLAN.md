@@ -14,8 +14,8 @@ public release.)
 |---|---|---|
 | 1 | The drawing board | Done |
 | 2 | Smart diagrams | Done |
-| 3 | Explaining and presenting | In progress |
-| 4 | Speed: text to diagram, templates, command search | Not started |
+| 3 | Explaining and presenting | Done |
+| 4 | Speed: text to diagram, templates, command search | In progress |
 | 5 | Many boards, offline app, import and export | Not started |
 | 6 | Working together and public release | Not started |
 
@@ -52,6 +52,9 @@ js/shapes.js      colours, fonts, shapes, hand-drawn lines, ink
 js/store.js       the board: items, selection, undo, saving
 js/render.js      drawing to screen
 js/input.js       mouse, touch, pen, tools, text editing
+js/db.js          browser database for boards and pictures
+js/explain.js     notes, callouts, tables, code, pictures, frames, links
+js/present.js     slides and full screen
 js/connect.js     attached arrows, routes, adding the next step
 js/arrange.js     guides, align, groups, lock
 js/icons.js       icons
@@ -103,13 +106,13 @@ js/main.js        starts everything
 ## Stage 3: explaining and presenting
 
 **Features**
-- [ ] Sticky notes, callouts, numbered step badges
-- [ ] Highlighter, and a laser pointer that fades away
-- [ ] Pictures: paste, drop or pick a file
-- [ ] Tables and code blocks with simple colouring
-- [ ] Frames that act as slides, and a full-screen presenting mode
-- [ ] Spotlight that dims everything except one area
-- [ ] Links on items, to a web page or to another frame
+- [x] Sticky notes, callouts, numbered step badges
+- [x] Highlighter, and a laser pointer that fades away
+- [x] Pictures: paste, drop or pick a file
+- [x] Tables and code blocks with simple colouring
+- [x] Frames that act as slides, and a full-screen presenting mode
+- [x] Spotlight that dims everything except one area
+- [x] Links on items, to a web page or to another frame
 
 **Tech:** move saving from `localStorage` to IndexedDB, because pictures are too big for `localStorage`.
 
@@ -178,9 +181,12 @@ The owner asked for work to continue without questions, so these were decided an
 - **Export starts on the whole board**, even when something is selected.
 - **Groups are one level deep.** Grouping two groups makes one bigger group. This is simpler to use and covers most needs.
 - **Right-angle arrows avoid other shapes** too, not only the two they join. They re-check their path when a drag ends.
+- **Frames hold whatever sits fully inside them.** There is no hidden membership to manage. Moving a frame moves its contents; deleting a frame keeps them.
+- **Big photos are made smaller** (longest side 2,200 pixels) so boards stay quick.
 
 ## Not checked yet
 
+- Real full screen while presenting: the check browser does not allow it, so slides were checked inside the window.
 - Two-finger pinch and pen pressure: no touch screen or pen was available.
 - Double-clicking `index.html` (`file://`), Safari and Firefox: checks so far are in Chrome at a local address.
 
@@ -189,3 +195,4 @@ The owner asked for work to continue without questions, so these were decided an
 - 2026-12-24: plan written, stage 1 started.
 - 2026-12-24: stage 1 finished. Checked in Chrome: drawing, labels, undo and redo of every step, reload, exports.
 - 2026-12-24: stage 2 finished. Checked in Chrome: arrows stay attached when shapes move, turn and resize; a ten-step flow made only with the "next step" buttons; a copied group keeps its connections.
+- 2026-12-24: stage 3 finished. Checked in Chrome: five slides with arrow keys; ten photos saved, reloaded and exported; table cells with Tab; notes, callouts, code.

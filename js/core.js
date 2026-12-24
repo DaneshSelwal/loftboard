@@ -8,6 +8,11 @@
   LB.on = (ev, fn) => { (subs[ev] = subs[ev] || []).push(fn); };
   LB.emit = (ev, data) => { (subs[ev] || []).forEach((fn) => fn(data)); };
 
+  // ---- places where features plug in ----
+  LB.keyFirst = [];
+  LB.panelSections = [];
+  LB.lateCommands = [];
+
   // ---- ids and random ----
   const ABC = 'abcdefghijklmnopqrstuvwxyz0123456789';
   LB.uid = () => {

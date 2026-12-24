@@ -55,6 +55,12 @@
     spreadv: '<path d="M3.5 3.5h13M3.5 16.5h13"/><rect x="6" y="8" width="8" height="4" rx=".8"/>',
     group: '<rect x="3.5" y="3.5" width="13" height="13" rx="1.5" stroke-dasharray="2.6 2.4"/><rect x="6.3" y="6.3" width="4.4" height="4.4" rx=".8"/><rect x="9.6" y="9.6" width="4.4" height="4.4" rx=".8"/>',
     ungroup: '<rect x="3.5" y="3.5" width="6" height="6" rx="1.2"/><rect x="10.5" y="10.5" width="6" height="6" rx="1.2"/><path d="M13 4.5h2.5V7M4.5 13v2.5H7"/>',
+    sticky: '<path d="M4 4h12v8.2L12.2 16H4zM16 12h-4v4"/>', marker: '<path d="m7 11.5 6.6-7.6 3 2.6-6.6 7.6-3.4.4zM7 11.5l-2.8 4.2 3.8-.6M4 17.5h12" />',
+    callout: '<path d="M4.5 4h11A1.5 1.5 0 0 1 17 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.6 3.6V13h-.9A1.5 1.5 0 0 1 3 11.500v-6A1.500 1.500 0 0 1 4.500 4z"/>',
+    badge: '<circle cx="10" cy="10" r="7"/><path d="m8.400 7.800 1.900-1.300v7"/>', table: '<rect x="3" y="4" width="14" height="12" rx="1.500"/><path d="M3 8h14M8 8v8M12.600 8v8"/>',
+    code: '<path d="m6.500 6-4 4 4 4M13.500 6l4 4-4 4M11.500 4.500l-3 11"/>', frame: '<path d="M6 2.500v15M14 2.500v15M2.500 6h15M2.500 14h15"/>',
+    laser: '<path d="M3.500 16.500 10 10M12.600 3.500v2.300M12.600 9v0M16.500 7.400h-2.300M15.400 4.600l-1.600 1.600M9.800 4.600l1.300 1.400M15.400 10.200 14 8.900"/>', spotlight: '<circle cx="10" cy="10" r="4"/><path d="M3.500 7V3.500H7M13 3.500h3.500V7M16.500 13v3.500H13M7 16.500H3.500V13"/>',
+    play: '<path d="M6.500 4.300v11.400L15.800 10z"/>', prev: '<path d="M12.500 4.500 7 10l5.500 5.500"/>', next: '<path d="M7.500 4.500 13 10l-5.500 5.500"/>',
     keep: '<path d="M7 3.5h6l-.8 5.2 2.8 2.6H5l2.8-2.6zM10 11.3v5.2"/>', style: '<path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.3-1.7-.4-1.2.3-2.1 1.5-2.1h1.5c1.6 0 2.7-1 2.7-2.9C17 6 14 3 10 3z"/><path d="M6.6 9.6v.1M9 6.5v.1M12.8 7.2v.1" stroke-width="2"/>',
   });
   LB.icon = (name) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[name] || ''}</svg>`;
