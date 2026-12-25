@@ -5,8 +5,8 @@ It runs in the browser, works offline and keeps your boards on your own computer
 
 **The name.** In a shipyard, the *loft* is the big room where a ship's lines were drawn at full
 size on the floor. Curves were drawn along a thin bendy strip held in place by small weights.
-The logo is that strip and its weights. (Working name: check it for trademarks before any
-public release.)
+The logo is that strip and its weights. (The owner chose to publish under this name. It has not
+been checked for trademarks.)
 
 ## Status
 
@@ -17,13 +17,13 @@ public release.)
 | 3 | Explaining and presenting | Done |
 | 4 | Speed: text to diagram, templates, command search | Done |
 | 5 | Many boards, offline app, import and export | Done, except bundled fonts |
-| 6 | Working together and public release | Working together done; public release waiting for the owner |
+| 6 | Working together and public release | Done, except live editing between different networks |
 
 ## Working rules
 
 - No package installs, builds or test runs on the owner's Mac without asking first.
 - Opening the app in a Chrome tab to check it is allowed.
-- Ask before creating a GitHub repo or publishing anything.
+- Ask before publishing anywhere new. The owner approved the public GitHub repo and GitHub Pages on 2026-12-25.
 - Reused open source code must have a compatible licence and be credited in `README.md`.
 - A stage is only marked done after its "definition of done" list has been checked in Chrome.
 
@@ -178,7 +178,7 @@ js/main.js        starts everything
 - [x] Links that carry a copy of the board. The board sits in the part of the address that browsers do not send to servers
 - [x] Checks that run in the browser (`tests/index.html`), contributor guide, user guide
 - [ ] **Waiting for the owner:** live editing between different networks (needs a small server)
-- [ ] **Waiting for the owner:** public repository and hosted version
+- [x] Public repository, and a hosted version at https://daneshselwal.github.io/loftboard/
 
 **Tech:** browsers connect directly (WebRTC) using an invite and a reply that people send each other.
 Changes merge item by item with Loftboard's own small clock-based code, so Yjs was not needed.
@@ -215,8 +215,7 @@ These need a download, a package, a server or a public step, so they were left o
 
 - **Bundled fonts.** Needs font files with open licences to be downloaded. Until then Loftboard uses fonts already on each computer, so a board can look slightly different on Windows.
 - **Live editing between different networks.** Needs a small connection server, which costs a little to run and is a public step.
-- **Name check.** "Loftboard" has not been checked for trademarks. Do this before publishing.
-- **GitHub repository and hosted version.** View links and installing as an app work best once the app is on a web address.
+- **Name check.** "Loftboard" has not been checked for trademarks. The owner is happy to use the name publicly.
 
 ## Not checked yet
 

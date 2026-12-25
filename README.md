@@ -3,9 +3,12 @@
 A whiteboard for detailed diagrams and clear explanations. Draw boxes, arrows, flowcharts and
 freehand sketches. Your boards stay on your own computer.
 
+**Use it now: [daneshselwal.github.io/loftboard](https://daneshselwal.github.io/loftboard/)**
+
 ## Try it
 
-Double-click `index.html`. There is nothing to install.
+Open the link above, or download this project and double-click `index.html`. There is nothing to
+install, and no account. After the first visit the link also works offline.
 
 - [How to use it](docs/GUIDE.md)
 - [Roadmap and what is done](PLAN.md)
