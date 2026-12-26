@@ -31,6 +31,21 @@
   });
   await check('Undo never takes back somebody else\'s work', () => { LB.live.reset(null); const mine = box(0, 0); S.set([mine]); S.commit(); LB.live.collect(); const theirs = box(300, 0, { text: 'theirs' }); LB.live.merge([[theirs.id, theirs, 99, 'zz', 5]]); S.undo(); is(S.els.map((e) => e.text), ['theirs']); S.redo(); is(S.els.length, 2); });
 
+  await check('A quick copy puts the last changes back on top of the saved board', () => {
+    const a = box(0, 0), b = box(200, 0), c = box(400, 0), D = LB.db, rec = { id: 'b1', name: 'Old', updated: 1, doc: { items: [a, b] } };
+    const b2 = { ...b, x: 250 }, els = [c, b2], q = JSON.parse(JSON.stringify(D.quickOf({ id: 'b1', name: 'New', updated: 2, doc: { grid: 'dots', view: { x: 0, y: 0, z: 1 } } }, els, null, new Map([[a.id, a], [b.id, b]]), new Set())));
+    is(q.changed.map((e) => e.id), [c.id, b.id]); const out = D.applyQuick(rec, q); is(out.doc.items.map((e) => [e.id, e.x]), [[c.id, 400], [b.id, 250]]); is([out.name, out.count], ['New', 2]);
+  });
+  await check('Messages to the room come back whole, and only with the right key', async () => {
+    const V = LB.live, w = 'A'.repeat(43), one = await V.roomKeys({ w }), look = await V.roomKeys({ r: one.room, k: one.k }), other = await V.roomKeys({ w: 'B'.repeat(42) + 'A' });
+    yes(one.pass && !look.pass && look.room === one.room && other.room !== one.room);
+    let big = ''; const r = LB.rng(3); while (big.length < 400000) big += r().toString(36).slice(2); const msg = { k: 'ops', big, small: 'Hé' };
+    const frames = await V.seal(one.key, msg, 1, 7, 0); yes(frames.length > 2 && frames.every((f) => f.length < 128 * 1024)); const parts = new Map(); let got = null;
+    for (const f of frames) { f[1] = 0; f[2] = 7; got = (await V.unseal(look.key, f, parts)) || got; } yes(got && got.big === big && got.small === 'Hé');
+    let failed = 0; for (const [key, f] of [[other.key, frames[0]], [one.key, Object.assign(frames[0].slice(), { 0: 2 })]]) await V.unseal(key, f, new Map()).catch(() => failed++); is(failed, 2);
+  });
+  await check('Links for looking carry no way to edit', async () => { const V = LB.live, w = 'A'.repeat(43); is(V.readRoomLink('https://x.y/#room=' + w), { w }); is(V.readRoomLink('https://x.y/#look=' + w + '.' + w), { r: w, k: w }); is(V.readRoomLink('#room=short'), null); });
+
   document.getElementById('sum').textContent = bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed';
   document.title = (bad ? 'Failed: ' + bad : 'Passed') + ' - Loftboard checks';
 })();

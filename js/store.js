@@ -163,17 +163,39 @@
     LB.emit('doc'); LB.emit('sel'); LB.emit('view'); LB.emit('commit');
   };
   const PREFS = 'loftboard.prefs';
-  let timer = 0, warned = false;
-  S.disk = { save() {}, async load() { return null; } }; // replaced by db.js
+  let timer = 0, since = 0, warned = false, line = Promise.resolve(), queued = 0, changes = 0, done = 0, held = true;
+  S.disk = { take: () => null, async write() {}, async load() { return null; } }; // replaced by db.js
+  /** 'saved', 'saving' or 'bad'. The sign beside the board name shows it. */
+  S.saveState = 'saved';
+  const mark = (state) => { if (S.saveState === state) return; S.saveState = state; LB.emit('saving'); };
+  /** Save now. Resolves to true when the board is safe: in the database, or at least in the quick copy. */
   S.saveNow = () => {
-    clearTimeout(timer); timer = 0;
-    if (!S.ready) return Promise.resolve();
-    return new Promise((ok) => ok(S.disk.save())).then(() => { warned = false; LB.emit('saved'); }).catch(() => {
-      if (!warned) LB.emit('toast', { text: 'This board is too big to autosave here. Use Save to keep it in a file.', bad: true });
-      warned = true;
-    });
+    clearTimeout(timer); timer = 0; since = 0;
+    if (!S.ready) return Promise.resolve(true);
+    const n = changes, job = S.disk.take(); // happens at once, so it also works while the tab is closing
+    if (!job) return Promise.resolve(true);
+    held = job.quick; queued++;
+    return (line = line.then(async () => {
+      try {
+        await S.disk.write(job);
+        done = Math.max(done, n); warned = false; if (done === changes) mark('saved');
+        LB.emit('saved', job); return true;
+      } catch (e) {
+        S.saveError = e; mark('bad');
+        if (!warned) LB.emit('toast', { text: 'There is no room left to save this board in the browser. Keep it in a file for now.', bad: true, action: { label: 'Save to file', run: () => LB.run('save') } });
+        warned = true; if (!timer) timer = setTimeout(S.saveNow, 15000); // there may be room again later
+        return job.quick;
+      } finally { queued--; }
+    }));
   };
-  S.saveSoon = () => { if (!S.ready) return; clearTimeout(timer); timer = setTimeout(S.saveNow, 400); };
+  S.saveSoon = () => {
+    if (!S.ready) return;
+    const now = Date.now(); since = since || now; clearTimeout(timer);
+    // Never wait more than two seconds, even while somebody keeps drawing.
+    timer = setTimeout(() => (queued ? S.saveSoon() : S.saveNow()), Math.max(0, Math.min(400, since + 2000 - now)) + (queued ? 100 : 0));
+  };
+  /** The board itself changed, not only the view. */
+  S.touched = () => { if (!S.ready) return; changes++; if (S.saveState !== 'bad') mark('saving'); S.saveSoon(); };
   S.savePrefs = () => {
     try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid, uiScale: S.uiScale, who: S.who })); } catch (e) { /* storage is off */ }
   };
@@ -186,7 +208,10 @@
     S.who = typeof p.who === 'string' ? p.who.slice(0, 40) : '';
     S.lock = !!p.lock; S.snapGrid = !!p.snapGrid; S.uiScale = [1, 1.15, 1.3].includes(p.uiScale) ? p.uiScale : 1;
   };
-  LB.on('els', S.saveSoon); LB.on('view', S.saveSoon); LB.on('doc', S.saveSoon);
+  LB.on('els', S.touched); LB.on('name', S.touched); LB.on('view', S.saveSoon); LB.on('doc', S.saveSoon);
   LB.on('style', S.savePrefs); LB.on('theme', S.savePrefs);
-  addEventListener('pagehide', () => { if (timer) S.saveNow(); });
+  const leaving = () => { if (S.ready && (timer || done !== changes)) { LB.emit('leaving'); S.saveNow(); } };
+  addEventListener('pagehide', leaving);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leaving(); }); // phones may close a hidden tab without a word
+  addEventListener('beforeunload', (e) => { if (!S.ready || done === changes) return; leaving(); if (!held) e.preventDefault(); }); // only asks when the last change is truly at risk
 })();

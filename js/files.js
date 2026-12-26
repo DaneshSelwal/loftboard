@@ -15,14 +15,17 @@
   // ---- save and open ----
   let handle = null;
   LB.on('doc', () => { handle = null; });
+  F.fileText = () => JSON.stringify({ ...S.toDoc(), assets: S.assetsFor(S.els) });
+  F.askWhere = () => showSaveFilePicker({ suggestedName: safeName() + '.loft', types: [{ description: 'Loftboard file', accept: { 'application/json': ['.loft'] } }] });
   F.save = async (asNew) => {
-    const blob = new Blob([JSON.stringify({ ...S.toDoc(), assets: S.assetsFor(S.els) })], { type: 'application/json' });
+    const blob = new Blob([F.fileText()], { type: 'application/json' }), A = LB.saving;
+    if (A && A.file && A.state === 'ok' && !asNew) { await A.again(); if (A.state === 'ok') return say('Saved to ' + A.file.handle.name); }
     if (window.showSaveFilePicker) {
       try {
-        if (!handle || asNew) handle = await showSaveFilePicker({ suggestedName: safeName() + '.loft', types: [{ description: 'Loftboard file', accept: { 'application/json': ['.loft'] } }] });
+        if (!handle || asNew) handle = await F.askWhere();
         const w = await handle.createWritable();
         await w.write(blob); await w.close();
-        return say('Saved to ' + handle.name);
+        const h = handle; return LB.emit('toast', { text: 'Saved to ' + h.name, action: A && A.canFile() && !A.file ? { label: 'Keep it up to date', run: () => A.follow(h) } : undefined });
       } catch (e) {
         if (e.name === 'AbortError') return;
         handle = null; // fall back to a normal download

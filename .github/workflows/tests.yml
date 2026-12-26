@@ -1,0 +1,42 @@
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [chromium, firefox, webkit, live]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Get the test tools
+        run: npm install --no-audit --no-fund
+        working-directory: tests/browser
+      - name: Get the relay tools
+        if: matrix.part == 'live'
+        run: npm install --no-audit --no-fund && npx wrangler deploy --dry-run
+        working-directory: relay
+      - name: Get the browsers
+        run: npx playwright install --with-deps ${{ matrix.part == 'live' && 'chromium firefox webkit' || matrix.part }}
+        working-directory: tests/browser
+      - name: Test
+        run: npx playwright test --project=${{ matrix.part }}
+        working-directory: tests/browser
+        env:
+          WITH_RELAY: ${{ matrix.part == 'live' && '1' || '' }}
+          WRANGLER_SEND_METRICS: 'false'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'traces-${{ matrix.part }}', path: tests/browser/test-results, retention-days: 5 }

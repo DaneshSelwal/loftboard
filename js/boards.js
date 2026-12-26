@@ -13,22 +13,24 @@
   const docOf = (rec) => ({ app: 'loftboard', format: 1, ...rec.doc });
   const show = async (rec) => {
     await D.loadAssets((rec.doc && rec.doc.items) || []);
-    S.boardId = rec.id; S.fromDoc(docOf(rec)); S.setTool('select');
+    S.boardId = rec.id; S.fromDoc(docOf(rec)); S.wasSaved(); S.setTool('select');
   };
+  /** Never leave a board that is not saved anywhere. */
+  const safe = async () => { if (await S.saveNow()) return true; say('This board is not saved yet, so it stays open. Keep it in a file first.', { bad: true, action: { label: 'Save to file', run: () => LB.run('save') } }); return false; };
   B.open = async (id) => {
     if (id === S.boardId) return;
-    LB.editor.close(); await S.saveNow();
+    LB.editor.close(); if (!(await safe())) return;
     const rec = await D.get('boards', id);
     if (!rec) return say('That board is gone.', { bad: true });
     await show(rec); await S.saveNow();
   };
   /** Start a board. The one that was open is saved first and stays in the list. */
   B.create = async (doc) => {
-    LB.editor.close(); await S.saveNow();
-    if (D.ok && !S.els.length && S.boardId) await D.del('boards', S.boardId);
+    LB.editor.close(); if (!(await safe())) return false;
+    if (D.ok && !S.els.length && S.boardId) { await D.del('boards', S.boardId); await D.del('extras', 'sync:' + S.boardId); }
     S.boardId = LB.uid();
     S.fromDoc({ app: 'loftboard', items: [], grid: S.grid, ...(doc || {}) });
-    S.setTool('select'); await S.saveNow();
+    S.setTool('select'); await S.saveNow(); return true;
   };
   B.rename = async (id, name) => {
     name = name.trim().slice(0, 120); if (!name) return;
@@ -46,7 +48,7 @@
     }
   };
   B.restore = async (id) => { const r = await D.get('boards', id); delete r.binned; await D.put('boards', r); };
-  B.remove = async (id) => { for (const v of await D.versionsOf(id)) await D.del('versions', v.key); await D.del('boards', id); await D.del('extras', 'sync:' + id); await B.sweep(); };
+  B.remove = async (id) => { for (const v of await D.versionsOf(id)) await D.del('versions', v.key); await D.del('boards', id); await D.del('extras', 'sync:' + id); await D.del('extras', 'file:' + id); await B.sweep(); };
   /** Forget pictures that no board, version or saved piece uses any more. */
   B.sweep = async () => {
     const used = new Set([...S.assets.keys()]);

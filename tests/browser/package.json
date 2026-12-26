@@ -1,0 +1,6 @@
+{
+  "name": "loftboard-browser-tests",
+  "private": true,
+  "description": "Runs in GitHub Actions only. The app itself needs no packages.",
+  "devDependencies": { "@playwright/test": "1.66.1" }
+}

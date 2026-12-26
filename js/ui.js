@@ -171,7 +171,7 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['boards', 'new', 'open', 'save', 'export', 'versions', 'together', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
+  UI.MAIN = ['boards', 'new', 'open', 'save', 'export', 'versions', 'saving', 'together', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
   UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'join', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
@@ -272,7 +272,7 @@
     LB.emit('rail');
   }
   UI.railExtras.push(() => { const b = h('button', { id: 'insert', 'data-tip': 'More to add', 'aria-label': 'More to add', 'aria-haspopup': 'menu', 'aria-expanded': 'false', icon: 'plus', onclick: () => { const r = b.getBoundingClientRect(); UI.openMenu(UI.INSERT, r.right + 12, r.top - 330, b); } }); return b; });
-  UI.topLeft = [() => h('button', { class: 'plain', 'data-tip': tipFor(C.boards), 'aria-label': 'Boards', icon: 'boards', onclick: () => LB.run('boards') })]; UI.topRight = [() => h('div', { id: 'people' }), () => UI.button('together')];
+  UI.topLeft = [() => h('button', { class: 'plain', 'data-tip': tipFor(C.boards), 'aria-label': 'Boards', icon: 'boards', onclick: () => LB.run('boards') })]; UI.topRight = [() => h('div', { id: 'people' }), () => (LB.live.canShare() ? h('button', { class: 'btn', id: 'share', onclick: () => LB.run('together') }, 'Share') : UI.button('together'))];
   function bars() {
     const main = h('button', { class: 'brand', 'aria-label': 'Main menu', 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: () => { const b = main.getBoundingClientRect(); UI.openMenu(UI.MAIN, b.left, b.bottom + 6, main); } });
     main.innerHTML = LB.LOGO + '<span>Loftboard</span>' + LB.icon('menu');
@@ -284,7 +284,7 @@
     LB.on('doc', () => { name.value = S.name; size(); document.title = S.name + ' - Loftboard'; });
     LB.on('name', () => { name.value = S.name; size(); document.title = S.name + ' - Loftboard'; });
     size();
-    $('top-left').replaceChildren(main, ...UI.topLeft.map((f) => f()), name);
+    $('top-left').replaceChildren(main, ...UI.topLeft.map((f) => f()), name, LB.saving.button());
     const theme = UI.button('theme');
     LB.on('theme', () => { theme.innerHTML = LB.icon(S.theme === 'dark' ? 'sun' : 'moon'); });
     $('top-right').replaceChildren(...UI.topRight.map((f) => f()), theme, UI.button('help'), h('button', { class: 'btn with-icon', 'data-tip': tipFor(C.present), onclick: () => LB.run('present') }, h('span', { icon: 'play' }), 'Present'), h('button', { class: 'btn main', onclick: () => LB.run('export') }, 'Export'));

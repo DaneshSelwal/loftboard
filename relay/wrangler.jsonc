@@ -1,0 +1,13 @@
+{
+  // The Worker's name. It becomes part of the address: https://loftboard-relay.<your-subdomain>.workers.dev
+  "name": "loftboard-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  // Only pages from these addresses may use the relay. Separate several with commas.
+  "vars": { "ALLOWED_ORIGINS": "https://daneshselwal.github.io" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // The free plan only offers the SQLite kind. Loftboard never writes to it.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}
