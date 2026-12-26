@@ -17,7 +17,7 @@ been checked for trademarks.)
 | 3 | Explaining and presenting | Done |
 | 4 | Speed: text to diagram, templates, command search | Done |
 | 5 | Many boards, offline app, import and export | Done, except bundled fonts |
-| 6 | Working together and public release | Done, except live editing between different networks |
+| 6 | Working together and public release | Done. The one link way waits for the relay to be put online |
 
 ## Working rules
 
@@ -177,7 +177,9 @@ js/main.js        starts everything
 - [x] Comments with resolve and reopen
 - [x] Links that carry a copy of the board. The board sits in the part of the address that browsers do not send to servers
 - [x] Checks that run in the browser (`tests/index.html`), contributor guide, user guide
-- [ ] **Waiting for the owner:** live editing between different networks (needs a small server)
+- [x] Direct invites across most home networks (public STUN servers)
+- [x] One link for several people, encrypted, with automatic reconnecting: built and tested
+- [ ] **Waiting for the owner:** put the relay online (steps in `relay/README.md`). Until then the Share button stays hidden
 - [x] Public repository, and a hosted version at https://daneshselwal.github.io/loftboard/
 
 **Tech:** browsers connect directly (WebRTC) using an invite and a reply that people send each other.
@@ -205,7 +207,14 @@ The owner asked for work to continue without questions, so these were decided an
 - **PDF pages are pictures inside**, up to 3,600 pixels on the long side. Real text in the PDF would need bundled fonts.
 - **A reopenable PNG or SVG is off by default**, because it hides the board's data inside the file.
 - **Very full boards** move as one finished picture while you pan or zoom, then redraw sharply when you stop.
-- **No server for live editing.** People swap an invite and a reply in any chat. This keeps boards private, but both computers must be on the same network for now.
+- **Direct invites use two public STUN servers** (Cloudflare and Google), so one being down is no problem. The app says that they see the IP address.
+- **The relay stores nothing at all.** People who are online bring each other up to date, so nothing needs to be kept. The price: somebody who has the board must be online for a new person to get it.
+- **"Only look" is enforced twice.** The looking link does not contain the pass for writing, so the relay drops changes from it, and the app ignores them too. This trusts the relay to check the pass, but never to read the board.
+- **Room limits:** 12 people, 128 KB per message, 40 messages and 1.5 MB a second for each person, 40 joins a minute from one address. The app sends more slowly than that and splits big messages.
+- **Free plan** (Cloudflare's docs, 2026-12-26): 100,000 requests and 13,000 GB-s a day. 20 incoming live messages count as one request. That is roughly 28 hours of busy rooms a day; quiet rooms sleep. Past the limit the relay stops until midnight UTC and nothing is charged.
+- **A save only counts when the browser confirms the whole write.** Before, a full disk could look saved.
+- **Each tab keeps its own quick copy** of what changed since the last full save, for closing the tab at the wrong moment.
+- **The file on the computer is never overwritten if something else changed it.** Loftboard stops and asks.
 - **If two people change the same item at the same moment, the later change wins** for that whole item. Changes to different items always both stay.
 - **Somebody invited only to look follows the owner's copy.** If they had their own changes, an earlier version is kept first.
 
@@ -214,17 +223,18 @@ The owner asked for work to continue without questions, so these were decided an
 These need a download, a package, a server or a public step, so they were left out on purpose.
 
 - **Bundled fonts.** Needs font files with open licences to be downloaded. Until then Loftboard uses fonts already on each computer, so a board can look slightly different on Windows.
-- **Live editing between different networks.** Needs a small connection server, which costs a little to run and is a public step.
+- **Putting the relay online.** Needs a free Cloudflare account. Steps are in `relay/README.md`.
 - **Name check.** "Loftboard" has not been checked for trademarks. The owner is happy to use the name publicly.
 
 ## Not checked yet
 
 - Double-clicking `index.html`. The Chrome extension cannot open such pages, so all checks used a local address. The app is written to work both ways.
-- Safari, Firefox and Windows.
+- Real Safari, and Windows. The engines of Firefox and Safari (WebKit) are tested on GitHub, on Linux.
 - Two-finger pinch and pen pressure: no touch screen or pen was available.
 - Real full screen while presenting, and the system's own save, open and copy windows.
-- Live editing between two real computers. It was checked between two separate browser stores on one Mac.
-- Live editing with three or more people.
+- Live editing between two real computers on different networks. It was checked between separate browsers on one machine.
+- The relay on Cloudflare itself. It was tested in Cloudflare's local runtime on GitHub.
+- Saving to a real file through the system's file window. A file inside the browser stood in for it.
 
 ## Log
 
@@ -236,3 +246,4 @@ These need a download, a package, a server or a public step, so they were left o
 - 2026-12-24: stage 5 finished except bundled fonts. Checked in Chrome: PNG, SVG, link and `.excalidraw` files read back correctly; PDF structure; bin and restore; 5,000 items at 60 frames a second (worst frame 56 ms); a small flowchart with no mouse; reload with the server off.
 - 2026-12-24: stage 6 built as far as it can go without a server or a public step. Checked in Chrome: edits from both sides, undo that leaves other people's work alone, work done while apart merged after rejoining, look-only invites enforced, comments kept out of exports. All 19 browser checks pass.
 - 2026-12-25: published on GitHub, with the app live on GitHub Pages. Checked on the live site in Chrome: drawing, reload, every export, a board link, offline use with the connection cut, no console errors, all 19 browser checks. The only thing to fix was a missing icon on the checks page.
+- 2026-12-26: live editing by one link (relay built, not online yet), STUN for direct invites, a Saved sign, lasting storage, saving to a file. Checked on GitHub Actions: strokes, pictures and typed text kept when a tab closes at once, two tabs, a full disk, and two and three browsers editing together with cut connections.

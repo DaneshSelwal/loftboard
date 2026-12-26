@@ -45,8 +45,9 @@ test('boards from earlier versions still open', async ({ context }) => {
 });
 test('a full disk is said plainly, and saving starts again when there is room', async ({ context, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium lets a test shrink the disk');
+  // The limit is set before the app opens, because Chromium remembers the free space for a while.
+  const first = await context.newPage(), c = await context.newCDPSession(first); await c.send('Storage.overrideQuotaForOrigin', { origin: 'http://127.0.0.1:8417', quotaSize: 1.5e6 });
   const p = await H.open(context); await H.box(p, 300, 200); await H.saved(p);
-  const c = await context.newCDPSession(p); await c.send('Storage.overrideQuotaForOrigin', { origin: 'http://127.0.0.1:8417', quotaSize: 1 });
   await p.evaluate(() => { const s = LB.store, e = s.els[0]; s.set(s.els.concat(Array.from({ length: 4000 }, (x, i) => ({ ...e, id: 'n' + i, x: i * 3, text: 'word '.repeat(60) + i })))); s.commit(); });
   await expect(p.locator('#save-sign')).toHaveText('Not saved'); await expect(p.locator('.toast')).toContainText('no room left'); await expect(p.locator('.toast button')).toHaveText('Save to file');
   await c.send('Storage.overrideQuotaForOrigin', { origin: 'http://127.0.0.1:8417' }); await expect(p.locator('#save-sign')).toHaveText('Saved', { timeout: 30000 });

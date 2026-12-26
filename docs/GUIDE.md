@@ -23,6 +23,13 @@ Press `?` in the app for all shortcuts, or `Cmd/Ctrl + K` to search for any acti
 - Draw frames (`F`) around parts of the board. Each frame is a slide. **Present** shows them full screen: arrow keys to move, `K` laser, `L` spotlight, `Esc` to stop.
 
 ## Keep and share
-- Boards save by themselves in this browser. `Cmd/Ctrl + B` lists them. Clearing the browser's data removes them, so keep important boards as files (`Cmd/Ctrl + S`).
+- Boards save by themselves in this browser. The sign beside the board's name says **Saving**, **Saved** or **Not saved**. Click it to see where the board is kept.
+- In that window you can also **choose a file** (Chrome and Edge on a computer). Loftboard then writes every change to it. If the browser asks for permission again after a restart, the sign says **File paused**: click it and allow it.
+- `Cmd/Ctrl + B` lists your boards. Clearing the browser's data removes them, so keep important boards as files (`Cmd/Ctrl + S`).
 - Export makes PNG, SVG, PDF or a web page.
-- **Work together**: send an invite, paste the reply you get back, and you are both on the board. For now both computers need to be on the same network.
+
+## Work together
+- **Share a link** (when this copy of Loftboard has a relay): press **Share**, make the link and send it. Everybody who opens it is on the board with you, up to 12 people. Choose **Only look** for a link that cannot change anything.
+- If the connection drops, keep working. It comes back by itself and your changes are merged. If two people change the same item while apart, the later change wins.
+- The board is not stored online. Somebody who has it must be online for a new person to get it.
+- **Direct invite** (always there, one person at a time): send an invite, paste the reply you get back. It works on one network and between most home networks. Some strict networks, often at work, at school or on mobile data, will fail. A direct connection that is lost needs a new invite.
