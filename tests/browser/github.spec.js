@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const H = require('./help');
 
+test.use({ serviceWorkers: 'block' });
+
 const TOKEN = 'github_pat_fake_test_token_987654321';
 const RO_TOKEN = 'github_pat_fake_readonly_111111111';
 const RO_FINE_TOKEN = 'github_pat_fake_ro_fine_444444444';
@@ -613,6 +615,9 @@ test('disconnect removes token and token never appears in URLs, exports, storage
   });
   expect(audit.includes(TOKEN)).toBe(false);
   expect(consoleMsgs.join('\n').includes(TOKEN)).toBe(false);
+  const swText = await p.evaluate(() => fetch('sw.js').then((r) => r.text()));
+  expect(swText).toContain("e.request.headers.has('authorization')");
+  expect(swText).toContain('origin !== location.origin');
 
   // Pre-commit guard refuses to commit if token was pasted onto the board
   await p.evaluate((tok) => {
