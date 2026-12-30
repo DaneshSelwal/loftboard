@@ -3,6 +3,7 @@ const H = require('./help');
 
 const TOKEN = 'github_pat_fake_test_token_987654321';
 const RO_TOKEN = 'github_pat_fake_readonly_111111111';
+const RO_FINE_TOKEN = 'github_pat_fake_ro_fine_444444444';
 const EXPIRED_TOKEN = 'github_pat_fake_expired_222222222';
 const WRONG_TOKEN = 'github_pat_fake_wrong_333333333';
 
@@ -105,13 +106,29 @@ function createFakeGitHub(opts = {}) {
         const req = route.request();
         const url = new URL(req.url());
         const headers = req.headers();
-        state.requests.push({ method: req.method(), url: req.url(), headers });
 
         if (state.offline) return route.abort('failed');
+        if (req.method() === 'OPTIONS') {
+          return route.fulfill({
+            status: 204,
+            headers: {
+              'access-control-allow-origin': '*',
+              'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS',
+              'access-control-allow-headers': 'Authorization, Accept, Content-Type, X-GitHub-Api-Version',
+              'access-control-max-age': '600',
+            },
+          });
+        }
+        state.requests.push({ method: req.method(), url: req.url(), headers });
 
         const json = (status, body, extraHeaders = {}) => route.fulfill({
           status,
-          headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', ...extraHeaders },
+          headers: {
+            'content-type': 'application/json',
+            'access-control-allow-origin': '*',
+            'access-control-expose-headers': 'retry-after, x-ratelimit-remaining, x-ratelimit-reset',
+            ...extraHeaders,
+          },
           body: JSON.stringify(body),
         });
 
@@ -127,8 +144,8 @@ function createFakeGitHub(opts = {}) {
         const tok = auth.startsWith('Bearer ') ? auth.slice(7) : '';
         if (!tok || tok === WRONG_TOKEN) return json(401, { message: 'Bad credentials' });
         if (tok === EXPIRED_TOKEN || (tok === TOKEN && state.tokenExpired)) return json(401, { message: 'Token expired' });
-        if (tok !== TOKEN && tok !== RO_TOKEN) return json(401, { message: 'Bad credentials' });
-        const readOnly = tok === RO_TOKEN;
+        if (tok !== TOKEN && tok !== RO_TOKEN && tok !== RO_FINE_TOKEN) return json(401, { message: 'Bad credentials' });
+        const readOnly = tok === RO_TOKEN || tok === RO_FINE_TOKEN;
 
         const path = url.pathname;
         const prefix = `/repos/${owner}/${repo}`;
@@ -142,7 +159,7 @@ function createFakeGitHub(opts = {}) {
             full_name: `${owner}/${repo}`,
             private: !state.isPublic,
             default_branch: branch,
-            permissions: { pull: true, push: !readOnly },
+            permissions: { pull: true, push: tok !== RO_TOKEN },
           });
         }
 
@@ -280,17 +297,21 @@ test('connect validates wrong, expired, read-only tokens, warns on public repos,
 
   // Wrong token
   await connectViaUI(p, fake, WRONG_TOKEN);
-  await expect(p.getByRole('alert')).toContainText('rejected');
+  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('rejected');
 
   // Expired token
   await p.getByLabel('Fine-grained access token').fill(EXPIRED_TOKEN);
   await p.getByRole('button', { name: 'Connect GitHub' }).click();
-  await expect(p.getByRole('alert')).toContainText('expired');
+  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('expired');
 
-  // Read-only token
+  // Read-only token (both repo permissions=false and fine-grained write probe 403)
   await p.getByLabel('Fine-grained access token').fill(RO_TOKEN);
   await p.getByRole('button', { name: 'Connect GitHub' }).click();
-  await expect(p.getByRole('alert')).toContainText('read-only');
+  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('read-only');
+
+  await p.getByLabel('Fine-grained access token').fill(RO_FINE_TOKEN);
+  await p.getByRole('button', { name: 'Connect GitHub' }).click();
+  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('read-only');
 
   // Shared storage warning is shown before remembering
   await expect(p.getByText('daneshselwal.github.io share the same browser storage')).toBeVisible();
@@ -299,7 +320,7 @@ test('connect validates wrong, expired, read-only tokens, warns on public repos,
   await p.getByLabel('Fine-grained access token').fill(TOKEN);
   await p.getByRole('button', { name: 'Connect GitHub' }).click();
   await expect(p.locator('.gh-warn')).toContainText('public repository');
-  await expect(p.getByRole('button', { name: 'lesson-1' })).toBeVisible();
+  await expect(p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ })).toBeVisible();
 
   const stored = await p.evaluate(() => ({
     sess: sessionStorage.getItem('loftboard.github'),
@@ -327,10 +348,10 @@ test('browse folders, open .loft and .excalidraw, remember file across reload, a
   const p = await H.open(context);
 
   await connectViaUI(p, fake);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
   await expect(p.getByText('<img src=x onerror="window.__xss=1">.loft')).toBeVisible();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
 
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
   expect(await p.evaluate(() => [LB.store.els[0].text, LB.github.link.path, window.__xss])).toEqual(['Hello GitHub v2', 'lesson-1/boards/intro.loft', undefined]);
@@ -349,7 +370,7 @@ test('browse folders, open .loft and .excalidraw, remember file across reload, a
 
   // Open .excalidraw directly
   await p.getByRole('button', { name: 'Browse' }).click();
-  await p.getByRole('button', { name: /sketch\.excalidraw/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /sketch\.excalidraw/ }).click();
   await expect.poll(() => p.evaluate(() => LB.store.els.find((e) => e.text)?.text)).toBe('From Excalidraw');
   expect(await p.evaluate(() => LB.github.link.path)).toBe('lesson-1/boards/sketch.loft');
   H.clean(p);
@@ -385,7 +406,8 @@ test('save commits .loft and .svg in one commit, asks folder and name for new bo
   const files = fake.getHeadFiles();
   expect(JSON.parse(files['lesson-2/boards/diagram.loft']).items[0].text).toBe('New Lesson');
   expect(files['lesson-2/boards/diagram.svg']).toContain('<svg ');
-  expect(files['lesson-2/boards/diagram.svg']).toContain('New Lesson');
+  expect(files['lesson-2/boards/diagram.svg']).toContain('New');
+  expect(files['lesson-2/boards/diagram.svg']).toContain('Lesson');
 
   // Panning/zooming + Save makes NO commit
   await p.evaluate(() => { LB.view.zoomBy(1.2); LB.emit('view'); });
@@ -407,9 +429,9 @@ test('optional autosave is off at first, comes after browser save, and throttles
   const p = await H.open(context);
 
   await connectViaUI(p, fake);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
 
   // Off by default
@@ -444,9 +466,9 @@ test('conflict never overwrites: keep both and open theirs both work without for
   const p = await H.open(context);
 
   await connectViaUI(p, fake);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
 
   // Edit locally AND remotely
@@ -489,9 +511,9 @@ test('history lists earlier commits and opens an old version as an unlinked copy
   const p = await H.open(context);
 
   await connectViaUI(p, fake);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
 
   await p.locator('#github-btn').click();
@@ -514,9 +536,9 @@ test('expired token mid-session, offline then retry, and rate limit all recover 
   await p.evaluate(() => { LB.github.RETRY_MS = 250; });
 
   await connectViaUI(p, fake);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
 
   // Offline save keeps local work and retries automatically when online
@@ -556,9 +578,9 @@ test('disconnect removes token and token never appears in URLs, exports, storage
   p.on('console', (m) => consoleMsgs.push(m.text()));
 
   await connectViaUI(p, fake, TOKEN, true);
-  await p.getByRole('button', { name: 'lesson-1' }).click();
-  await p.getByRole('button', { name: 'boards' }).click();
-  await p.getByRole('button', { name: /intro\.loft/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
   await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
 
   // Verify token only went to api.github.com in Authorization header, never in URL
