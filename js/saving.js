@@ -65,14 +65,25 @@
     if (S.saveState === 'bad') return ['Not saved', 'bad'];
     if (S.saveState === 'saving') return ['Saving', ''];
     if (['ask', 'changed', 'bad'].includes(A.state)) return ['File paused', 'bad'];
+    const G = LB.github;
+    if (G && (G.isConnected() || G.link)) {
+      if (G.state === 'saving') return ['Saving to GitHub', ''];
+      if (G.link) {
+        if (G.state === 'saved' && !G.isDirty()) return ['Saved to GitHub', ''];
+        return ['Not saved to GitHub yet', ['conflict', 'auth', 'retry'].includes(G.state) ? 'bad' : ''];
+      }
+      return ['Saved in this browser', ''];
+    }
     return ['Saved', ''];
   };
   A.button = () => {
     const b = h('button', { id: 'save-sign', class: 'plain', 'data-tip': 'Where this board is saved', onclick: () => A.dialog() });
     const show = () => { const [t, c] = words(); if (b.textContent !== t) b.textContent = t; b.classList.toggle('bad', !!c); b.setAttribute('aria-label', t + '. Where this board is saved'); };
-    LB.on('saving', show); show(); return b;
+    LB.on('saving', show); LB.on('github', show); show(); return b;
   };
   const size = (n) => (n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.max(0.1, n / 1e6).toFixed(1) + ' MB');
+  let activeDraw = null;
+  LB.on('github', () => { if (activeDraw) activeDraw(); });
   A.dialog = async () => {
     LB.editor.close();
     const body = h('div', { class: 'fields' }), d = LB.ui.dialog('Saving', body), note = (t) => h('p', { class: 'note' }, t), btn = (t, run, main) => h('button', { class: 'btn' + (main ? ' main' : ''), onclick: async () => { await run(); draw(); } }, t);
@@ -90,13 +101,33 @@
         else file.push(note('Every change also goes to ' + name + '.'));
         file.push(btn('Stop saving to the file', A.stop));
       }
+      const gh = [], G = LB.github;
+      if (G) {
+        if (!G.isConnected() && !G.link) {
+          gh.push(note('Not connected to a GitHub repository. Connect to open and save boards in your repo.'), btn('Connect GitHub', () => { d.close(); G.dialog('connect'); }));
+        } else if (G.link) {
+          const where = `${G.link.owner}/${G.link.repo}: ${G.link.path}`;
+          if (G.state === 'saving') gh.push(note('Saving to ' + where + '...'));
+          else if (G.state === 'conflict' && G.conflict) gh.push(note(G.conflict.path + ' changed on GitHub. Nothing was overwritten.'), btn('See choices', () => { d.close(); G.conflictDialog(G.conflict); }, true));
+          else if (G.state === 'auth') gh.push(note(G.error || 'Reconnect GitHub to save this board.'), btn('Connect GitHub', () => { d.close(); G.dialog('connect'); }, true));
+          else if (G.state === 'retry') gh.push(note((G.error || 'Not saved to GitHub yet.') + ' Loftboard will try again.'), btn('Save to GitHub now', () => G.save({}), true));
+          else if (G.state === 'saved' && !G.isDirty()) gh.push(note('Saved to GitHub at ' + where + '.'), btn('Open GitHub', () => { d.close(); G.dialog(); }));
+          else gh.push(note('Not saved to GitHub yet (' + where + ').'), btn('Save to GitHub', () => G.saveInteractive(), true));
+        } else {
+          const info = G.info();
+          gh.push(note(`Connected to ${info.owner}/${info.repo}, but this board is only saved in this browser so far.`), btn('Save to GitHub', () => { d.close(); G.saveInteractive(); }, true));
+        }
+      }
       if (!d.open) return;
       body.replaceChildren(h('h3', {}, 'In this browser'),
         note(S.saveState === 'bad' ? 'The last change could not be saved. The disk or the browser\'s storage may be full. Loftboard tries again by itself.' : D.ok ? 'Every change is saved by itself, about half a second after you make it.' : 'This browser only allows a small copy of one board. Keep important work in a file.'),
         note(room + (keeps ? 'The browser has agreed to keep your boards when the disk gets full.' : 'The browser may clear your boards if the disk gets very full.') + ' Clearing the site\'s data always removes them.'),
         keeps ? '' : btn('Ask the browser to keep them', async () => { if (!(await A.askToKeep())) say('The browser said no for now. It often agrees after you use Loftboard more, or install it as an app.'); }),
-        h('h3', {}, 'In a file on this computer'), ...file);
+        h('h3', {}, 'In a file on this computer'), ...file,
+        ...(gh.length ? [h('h3', {}, 'On GitHub'), ...gh] : []));
     };
+    activeDraw = draw;
+    d.addEventListener('close', () => { if (activeDraw === draw) activeDraw = null; });
     draw();
   };
   LB.lateCommands.push(['saving', 'Where this board is saved', () => A.dialog(), { icon: 'save', group: 'File' }]);

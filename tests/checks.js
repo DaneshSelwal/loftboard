@@ -45,6 +45,26 @@
     let failed = 0; for (const [key, f] of [[other.key, frames[0]], [one.key, Object.assign(frames[0].slice(), { 0: 2 })]]) await V.unseal(key, f, new Map()).catch(() => failed++); is(failed, 2);
   });
   await check('Links for looking carry no way to edit', async () => { const V = LB.live, w = 'A'.repeat(43); is(V.readRoomLink('https://x.y/#room=' + w), { w }); is(V.readRoomLink('https://x.y/#look=' + w + '.' + w), { r: w, k: w }); is(V.readRoomLink('#room=short'), null); });
+  await check('GitHub paths are cleaned and always pair .loft with .svg', () => {
+    const G = LB.github;
+    is(G.cleanPath('lesson-1/boards/', 'flow'), 'lesson-1/boards/flow.loft');
+    is(G.cleanPath('', 'flow.loft'), 'flow.loft');
+    is(G.svgPathOf('lesson-1/boards/flow.loft'), 'lesson-1/boards/flow.svg');
+    let badPath = 0;
+    for (const [f, n] of [['../x', 'a'], ['lesson', '..'], ['lesson', '']]) { try { G.cleanPath(f, n); } catch (e) { badPath++; } }
+    is(badPath, 3);
+  });
+  await check('GitHub base64 keeps Unicode text intact', () => {
+    const G = LB.github, txt = 'Hé 你好 🎉\nline 2';
+    is(G.fromB64(G.toB64(txt)), txt);
+  });
+  await check('GitHub token is scrubbed from errors and never enters board files or exports', async () => {
+    const G = LB.github, tok = 'github_pat_secret_123456';
+    const scrubbed = G.scrub('Failed with ' + tok + ' and ' + encodeURIComponent(tok), tok);
+    yes(!scrubbed.includes(tok) && scrubbed.includes('[hidden]'));
+    const a = box(0, 0, { text: 'Board' }); S.set([a]);
+    yes(!F.fileText().includes(tok) && !F.toSVG(S.els, { theme: 'light' }).includes(tok));
+  });
 
   document.getElementById('sum').textContent = bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed';
   document.title = (bad ? 'Failed: ' + bad : 'Passed') + ' - Loftboard checks';
