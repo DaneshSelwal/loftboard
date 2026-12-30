@@ -105,7 +105,6 @@ function createFakeGitHub(opts = {}) {
       await ctx.route('https://api.github.com/**', async (route) => {
         const req = route.request();
         const url = new URL(req.url());
-        const headers = req.headers();
 
         if (state.offline) return route.abort('failed');
         if (req.method() === 'OPTIONS') {
@@ -119,6 +118,7 @@ function createFakeGitHub(opts = {}) {
             },
           });
         }
+        const headers = await req.allHeaders();
         state.requests.push({ method: req.method(), url: req.url(), headers });
 
         const json = (status, body, extraHeaders = {}) => route.fulfill({
@@ -302,7 +302,7 @@ test('connect validates wrong, expired, read-only tokens, warns on public repos,
   // Expired token
   await p.getByLabel('Fine-grained access token').fill(EXPIRED_TOKEN);
   await p.getByRole('button', { name: 'Connect GitHub' }).click();
-  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('expired');
+  await expect(p.getByRole('dialog').getByRole('alert')).toContainText('has expired');
 
   // Read-only token (both repo permissions=false and fine-grained write probe 403)
   await p.getByLabel('Fine-grained access token').fill(RO_TOKEN);

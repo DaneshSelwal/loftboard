@@ -173,7 +173,7 @@
       method: (opts && opts.method) || 'GET',
       headers,
       cache: 'no-store',
-      credentials: 'omit',
+      credentials: 'same-origin',
       redirect: 'error',
     };
     if (opts && opts.body !== undefined) {
