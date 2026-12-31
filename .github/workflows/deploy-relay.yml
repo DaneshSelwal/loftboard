@@ -1,0 +1,97 @@
+name: Deploy relay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'relay/**'
+      - '.github/workflows/deploy-relay.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-relay
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check Cloudflare secrets
+        id: check
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN secret. Follow relay/README.md to add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Relay deploy skipped"
+            echo ""
+            echo "Add \`CLOUDFLARE_API_TOKEN\` and \`CLOUDFLARE_ACCOUNT_ID\` in repository Actions secrets (see \`relay/README.md\`), then run **Actions -> Deploy relay -> Run workflow**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 24
+
+      - name: Install relay tools
+        if: steps.check.outputs.ready == 'true'
+        working-directory: relay
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy relay to Cloudflare
+        id: deploy
+        if: steps.check.outputs.ready == 'true'
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            unset CLOUDFLARE_ACCOUNT_ID
+          fi
+          OUT="$(npx wrangler deploy 2>&1 | tee /dev/stderr)"
+          URL="$(printf '%s\n' "$OUT" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | tail -n 1 || true)"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Verify health and print relay address
+        if: steps.check.outputs.ready == 'true'
+        env:
+          RELAY_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          if [ -z "${RELAY_URL:-}" ]; then
+            echo "::warning::Could not parse workers.dev URL from Wrangler output. Check the deploy log above."
+            exit 0
+          fi
+          BODY="$(curl -fsS --max-time 15 --retry 3 --retry-delay 2 "$RELAY_URL/health")"
+          printf 'Health response: %s\n' "$BODY"
+          printf '%s' "$BODY" | grep -q '"app":"loftboard-relay"'
+          {
+            echo "## Loftboard relay deployed"
+            echo ""
+            echo "- **Relay URL:** \`$RELAY_URL\`"
+            echo "- **Health check:** \`$BODY\`"
+            echo ""
+            echo "Paste this URL into \`js/relay-address.js\` (one line):"
+            echo ""
+            echo "\`\`\`js"
+            echo "window.LB.RELAY = window.LOFTBOARD_RELAY || '$RELAY_URL';"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"

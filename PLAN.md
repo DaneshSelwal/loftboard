@@ -189,6 +189,21 @@ Changes merge item by item with Loftboard's own small clock-based code, so Yjs w
 - Two people can edit one board, lose connection, reconnect, and lose nothing.
 - A newcomer can run and change the project using only the README.
 
+## Next useful features
+
+Ordered best-first (not built yet):
+
+1. **Bundled open-licence fonts (handwriting, sans, monospace)** — keeps text wrapping, arrow labels, and SVG/PNG exports identical across macOS, Windows, and Linux, and unlocks selectable text in PDFs.
+2. **Math / LaTeX equations** — lets study, engineering, and teaching boards render crisp formulas directly into SVG instead of pasting screenshots.
+3. **Selection-aware quick actions bar** — puts align, distribute, group, and match-size right beside a multi-selection to cut clicks on large diagrams.
+4. **Reusable linked components** — lets you edit a repeated diagram block or legend item once and update every copy across the board.
+5. **Layers and outline panel** — makes dense 100+ item boards easy to navigate, reorder, lock, or hide by frame, group, or name.
+6. **Mermaid export and sequence/state diagrams** — lets finished diagrams move back into docs, wikis, and pull requests as plain text instead of import-only.
+7. **Board folders, tags, and cross-board search** — keeps large board collections organized and lets you jump straight to any note or label across all boards.
+8. **True vector PDF export** — replaces bitmap-in-PDF pages with sharp, small, selectable-text slide decks once fonts are bundled.
+9. **Custom connector waypoints and edge snapping** — lets you pin manual bends on right-angle arrows so dense architecture diagrams stay tidy after edits.
+10. **Dark-mode-aware SVG export for GitHub READMEs** — embeds a small `prefers-color-scheme` style in exported SVGs so committed diagrams stay readable in both light and dark GitHub themes.
+
 ## Choices made along the way
 
 The owner asked for work to continue without questions, so these were decided and noted here.
@@ -223,7 +238,7 @@ The owner asked for work to continue without questions, so these were decided an
 These need a download, a package, a server or a public step, so they were left out on purpose.
 
 - **Bundled fonts.** Needs font files with open licences to be downloaded. Until then Loftboard uses fonts already on each computer, so a board can look slightly different on Windows.
-- **Putting the relay online.** Needs a free Cloudflare account. Steps are in `relay/README.md`.
+- **Putting the relay online.** Needs a free Cloudflare account and two repository secrets for the **Deploy relay** GitHub Action. Steps are in `relay/README.md`.
 - **Name check.** "Loftboard" has not been checked for trademarks. The owner is happy to use the name publicly.
 
 ## Not checked yet

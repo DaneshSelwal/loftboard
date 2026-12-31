@@ -7,7 +7,7 @@
   'use strict';
   const LB = window.LB, S = LB.store, V = LB.live;
   const say = (text, more) => LB.emit('toast', { text, ...more });
-  const base = () => String(LB.RELAY || '').replace(/\/+$/, '');
+  const base = () => String(LB.RELAY || '').trim().replace(/\/health\/?$/i, '').replace(/\/+$/, '');
   V.canShare = () => /^http/.test(location.protocol) && /^https?:\/\//.test(base()) && !!(window.crypto && crypto.subtle);
 
   // ---- keys and links ----
