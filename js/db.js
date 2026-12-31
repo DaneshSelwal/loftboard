@@ -106,7 +106,9 @@
     },
     async write(job) {
       if (!D.ok) { if (job.quick) return; throw new Error('full'); }
-      if (job.rec.id === S.boardId && job.els === S.els && LB.boards) job.rec.thumb = LB.boards.thumb(); else { const old = await D.get('boards', job.rec.id); if (old) job.rec.thumb = old.thumb; }
+      const old = await D.get('boards', job.rec.id);
+      if (old && Array.isArray(old.tags) && old.tags.length) job.rec.tags = old.tags;
+      if (job.rec.id === S.boardId && job.els === S.els && LB.boards) job.rec.thumb = LB.boards.thumb(); else if (old) job.rec.thumb = old.thumb;
       try { await writeBoard(job); } catch (e) { if (e.name !== 'InvalidStateError') throw e; await D.open(); await writeBoard(job); }
       if (job.rec.id === S.boardId) keep(job.rec.id, job.els);
       const q = readQuick(quickKey(job.rec.id)); if (q && q.updated <= job.rec.updated) localStorage.removeItem(quickKey(job.rec.id));

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const LB = window.LB, S = LB.store, R = LB.view, h = LB.h, L = LB.lateCommands;
-  const textOf = (e) => (e.type === 'table' ? e.cells.flat().filter(Boolean).join(', ') : e.text || '');
+  const textOf = (LB.itemText = (e) => (!e ? '' : e.type === 'table' ? (Array.isArray(e.cells) ? e.cells.flat().filter(Boolean).join(', ') : '') : e.text || ''));
   const found = (e) => ({ label: textOf(e).replace(/\s+/g, ' ').slice(0, 90), icon: e.type === 'frame' ? 'frame' : 'find', hint: e.type === 'frame' ? 'Frame' : 'On the board', run: () => { S.setTool('select'); S.select([e.id]); const b = LB.bounds(e); R.glide(R.fitBox(b, Math.min(R.w, R.h) * 0.3, Math.max(1, Math.min(S.view.z, 2)))); } });
   /** Lower is better. Whole words and early matches come first; letters in order still count. */
   const score = (text, q) => {
@@ -36,21 +36,60 @@
   };
   LB.palette = (mode) => {
     LB.editor.close();
-    let rows = [], at = 0;
+    let rows = [], at = 0, otherBoardRows = [];
     const finding = mode === 'find', C = LB.commands;
     const commands = finding ? [] : Object.values(C).filter((c) => c.id !== 'search' && !c.hide && (!c.when || c.when())).map((c) => ({ label: c.label, icon: c.icon, hint: LB.ui.keyOf(c), run: c.run }));
     const more = finding ? [] : styleRows().concat(LB.paletteExtras.flatMap((f) => f())), board = S.els.filter((e) => textOf(e).trim()).map(found);
-    const input = h('input', { type: 'text', placeholder: finding ? 'Find words on this board' : 'What do you want to do?', 'aria-label': finding ? 'Find' : 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'palette-list', spellcheck: 'false', autocomplete: 'off' }), list = h('div', { class: 'list', id: 'palette-list', role: 'listbox' });
+    const input = h('input', { type: 'text', placeholder: finding ? 'Find words on this board or other boards' : 'What do you want to do?', 'aria-label': finding ? 'Find' : 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'palette-list', spellcheck: 'false', autocomplete: 'off' }), list = h('div', { class: 'list', id: 'palette-list', role: 'listbox' });
     const mark = () => { [...list.children].forEach((b, i) => { b.setAttribute('aria-selected', String(i === at)); if (i === at) { b.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', b.id); } }); };
     const go = (r) => { d.close(); r.run(); };
     const draw = () => {
       const q = input.value.trim().toLowerCase();
       if (!q) rows = finding ? board.slice(0, 60) : commands;
-      else rows = commands.concat(more, board).map((r, i) => ({ r, s: score(r.label, q), i })).filter((x) => x.s != null && !(finding && x.s > 3)).sort((a, b) => a.s - b.s || a.i - b.i).slice(0, 60).map((x) => x.r);
+      else {
+        const pool = finding ? board.concat(otherBoardRows) : commands.concat(more, board, otherBoardRows);
+        rows = pool.map((r, i) => {
+          const base = score(r.search || r.label, q);
+          return { r, s: base == null ? null : base + (r.other ? 0.5 : 0), i };
+        }).filter((x) => x.s != null && !(finding && x.s > 3.5)).sort((a, b) => a.s - b.s || a.i - b.i).slice(0, 60).map((x) => x.r);
+      }
       at = 0;
-      list.replaceChildren(...(rows.length ? rows.map((r, i) => h('button', { role: 'option', id: 'pal' + i, tabindex: -1, onclick: () => go(r), onpointermove: () => { if (at !== i) { at = i; mark(); } } }, h('span', { class: 'mi', icon: r.icon || 'more' }), h('span', { class: 'ml' }, r.label), h('small', {}, r.hint || ''))) : [h('p', { class: 'note' }, finding && !board.length ? 'There is no text on this board yet.' : 'Nothing matches "' + input.value.trim() + '".')]));
+      list.replaceChildren(...(rows.length ? rows.map((r, i) => h('button', { role: 'option', id: 'pal' + i, tabindex: -1, onclick: () => go(r), onpointermove: () => { if (at !== i) { at = i; mark(); } } }, h('span', { class: 'mi', icon: r.icon || 'more' }), h('span', { class: 'ml' }, r.label), h('small', {}, r.hint || ''))) : [h('p', { class: 'note' }, finding && !board.length && !otherBoardRows.length ? 'There is no text on this board yet.' : 'Nothing matches "' + input.value.trim() + '".')]));
       mark();
     };
+    if (LB.db && LB.db.ok && LB.boards) {
+      LB.db.all('boards').then((all) => {
+        if (!d.open) return;
+        const next = [];
+        for (const r of all) {
+          if (r.binned || r.id === S.boardId) continue;
+          const tagText = Array.isArray(r.tags) ? r.tags.join(' ') : '';
+          for (const e of (r.doc && r.doc.items) || []) {
+            const raw = textOf(e).replace(/\s+/g, ' ').trim();
+            if (!raw) continue;
+            const label = raw.slice(0, 90);
+            next.push({
+              label,
+              icon: e.type === 'frame' ? 'frame' : 'boards',
+              hint: 'In: ' + r.name,
+              search: label + ' ' + r.name + (tagText ? ' ' + tagText : ''),
+              other: true,
+              run: async () => {
+                await LB.boards.open(r.id);
+                const hit = S.get(e.id);
+                if (hit) {
+                  S.setTool('select');
+                  S.select([hit.id]);
+                  R.glide(R.fitBox(LB.bounds(hit), Math.min(R.w, R.h) * 0.3, Math.max(1, Math.min(S.view.z, 2))));
+                }
+              },
+            });
+          }
+        }
+        otherBoardRows = next;
+        if (input.value.trim()) draw();
+      }).catch(() => {});
+    }
     input.addEventListener('input', draw);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') at = Math.min(rows.length - 1, at + 1); else if (e.key === 'ArrowUp') at = Math.max(0, at - 1);
