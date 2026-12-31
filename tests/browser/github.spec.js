@@ -382,7 +382,8 @@ test('browse folders, open .loft and .excalidraw, remember file across reload, a
   await p.getByRole('button', { name: 'Browse' }).click();
   await p.locator('.gh-list').getByRole('button', { name: /sketch\.excalidraw/ }).click();
   await expect.poll(() => p.evaluate(() => LB.store.els.find((e) => e.text)?.text)).toBe('From Excalidraw');
-  expect(await p.evaluate(() => LB.github.link.path)).toBe('lesson-1/boards/sketch.loft');
+  await expect(p.locator('#save-sign')).toHaveText('Not saved to GitHub yet');
+  await expect.poll(() => p.evaluate(() => LB.github.link && LB.github.link.path)).toBe('lesson-1/boards/sketch.loft');
   H.clean(p);
 });
 
@@ -666,6 +667,7 @@ test('saving a new board stops and offers another name when only the .svg exists
 
   await connectViaUI(p, fake);
   await p.keyboard.press('Escape');
+  await expect(p.locator('#save-sign')).toHaveText('Saved in this browser');
 
   await H.box(p, 260, 220);
   await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Brand New Board' }); S.commit(); });

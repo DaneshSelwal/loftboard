@@ -37,6 +37,10 @@ jobs:
         env:
           WITH_RELAY: ${{ matrix.part == 'live' && '1' || '' }}
           WRANGLER_SEND_METRICS: 'false'
+      - name: Repeat GitHub browse/reload test 20x in WebKit (temporary)
+        if: matrix.part == 'webkit'
+        run: npx playwright test --project=webkit github.spec.js -g "browse folders, open .loft and .excalidraw" --repeat-each=20
+        working-directory: tests/browser
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: 'traces-${{ matrix.part }}', path: tests/browser/test-results, retention-days: 5 }
