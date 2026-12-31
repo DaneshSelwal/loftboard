@@ -21,8 +21,8 @@
   // Token stays inside this closure and is never copied to docs, exports, logs, or IndexedDB.
   let activeToken = '';
   let conn = null; // { owner, repo, branch, remember, isPublic, autosave, lastFolder }
-  let autosaveTimer = 0, retryTimer = 0, retryTries = 0, lastCommitAt = 0, recallGen = 0;
-  let saveQueue = Promise.resolve();
+  let autosaveTimer = 0, retryTimer = 0, retryTries = 0, lastCommitAt = 0, recallGen = 0, linkBoardId = null;
+  let saveQueue = Promise.resolve(), recallPromise = Promise.resolve();
   let fpCache = { els: null, name: '', grid: '', hash: '' };
 
   // ---- encoding, paths, scrubbing ----
@@ -141,7 +141,7 @@
 
   G.isConnected = () => !!(conn && activeToken);
   G.info = () => (conn && activeToken ? { connected: true, ...conn } : { connected: false });
-  const isLinkedToConn = () => !!(conn && G.link && G.link.owner === conn.owner && G.link.repo === conn.repo && G.link.branch === conn.branch && G.link.path);
+  const isLinkedToConn = () => !!(conn && G.link && linkBoardId === S.boardId && G.link.owner === conn.owner && G.link.repo === conn.repo && G.link.branch === conn.branch && G.link.path);
   G.isDirty = () => {
     if (!G.link) return false;
     if (G.link.pendingSave || !G.link.savedFingerprint) return true;
@@ -233,31 +233,39 @@
     if (link) await D.put('extras', link, 'gh:' + id);
     else await D.del('extras', 'gh:' + id);
   };
-  const recall = async () => {
+  const recall = () => {
     const gen = ++recallGen;
     clearTimeout(autosaveTimer);
     clearTimeout(retryTimer);
     G.link = null;
+    linkBoardId = null;
     G.conflict = null;
     G.error = '';
     G.state = 'off';
     const id = S.boardId;
-    if (D.ok && id) {
-      const rec = await D.get('extras', 'gh:' + id).catch(() => null);
-      if (gen !== recallGen || id !== S.boardId) return;
-      if (rec && rec.path) G.link = rec;
-    }
-    if (G.link && G.link.pendingSave) {
-      if (G.isConnected()) {
-        G.state = 'retry';
-        scheduleRetry();
-      } else {
-        G.state = 'auth';
+    recallPromise = (async () => {
+      if (D.ok && id) {
+        const rec = await D.get('extras', 'gh:' + id).catch(() => null);
+        if (gen !== recallGen || id !== S.boardId) return;
+        if (rec && rec.path) {
+          G.link = rec;
+          linkBoardId = id;
+        }
       }
-    } else {
-      refreshLinkState();
-    }
-    emitState();
+      if (gen !== recallGen || id !== S.boardId) return;
+      if (G.link && G.link.pendingSave) {
+        if (G.isConnected()) {
+          G.state = 'retry';
+          scheduleRetry();
+        } else {
+          G.state = 'auth';
+        }
+      } else {
+        refreshLinkState();
+      }
+      emitState();
+    })();
+    return recallPromise;
   };
   LB.on('doc', recall);
   LB.on('ready', recall);
@@ -321,7 +329,7 @@
     G.tree = null;
     G.error = '';
     saveConn();
-    if (G.link && G.link.pendingSave) {
+    if (G.link && linkBoardId === S.boardId && G.link.pendingSave) {
       G.state = 'retry';
       scheduleRetry();
     } else {
@@ -444,6 +452,7 @@
       };
       await putLink(S.boardId, link);
       G.link = link;
+      linkBoardId = S.boardId;
       G.conflict = null;
       G.error = '';
       G.state = isExcalidraw ? 'dirty' : 'saved';
@@ -460,30 +469,45 @@
 
   const doSave = async (opts) => {
     opts = opts || {};
+    const boardId = opts.boardId || S.boardId;
+    const gen = opts.gen != null ? opts.gen : recallGen;
+    const stillSameBoard = () => !!boardId && S.boardId === boardId && recallGen === gen;
+
+    if (!stillSameBoard()) return { ok: false, reason: 'switched' };
+    if (!G.isConnected()) return { ok: false, reason: 'disconnected' };
+    await recallPromise;
+    if (!stillSameBoard()) return { ok: false, reason: 'switched' };
     if (!G.isConnected()) return { ok: false, reason: 'disconnected' };
     await S.saveNow();
+    if (!stillSameBoard()) return { ok: false, reason: 'switched' };
+    if (!G.isConnected()) return { ok: false, reason: 'disconnected' };
+    if (D.ok) await D.loadAssets(S.els).catch(() => {});
+    if (!stillSameBoard()) return { ok: false, reason: 'switched' };
+    if (!G.isConnected()) return { ok: false, reason: 'disconnected' };
 
-    const boardId = S.boardId;
-    const link = G.link;
+    const activeConn = { ...conn };
+    const link = linkBoardId === boardId ? G.link : null;
     const targetPath = opts.path ? G.normalizePath(opts.path) : (link && link.path) || '';
     if (!targetPath) return { ok: false, reason: 'need-path' };
     const svgPath = G.svgPathOf(targetPath);
-    const isExistingLink = !!(link && !opts.forceNewPath && link.path === targetPath && link.owner === conn.owner && link.repo === conn.repo && link.branch === conn.branch && link.blobSha);
+    const isExistingLink = !!(link && !opts.forceNewPath && link.path === targetPath && link.owner === activeConn.owner && link.repo === activeConn.repo && link.branch === activeConn.branch && link.blobSha);
 
     const fp = G.fingerprint();
     if (isExistingLink && link.savedFingerprint && fp === link.savedFingerprint) {
       if (link.pendingSave) {
-        G.link = { ...link, pendingSave: false };
-        await putLink(boardId, G.link);
+        const cleanLink = { ...link, pendingSave: false };
+        await putLink(boardId, cleanLink);
+        if (S.boardId === boardId) G.link = cleanLink;
       }
-      G.error = '';
-      G.state = 'saved';
-      emitState();
+      if (S.boardId === boardId) {
+        G.error = '';
+        G.state = 'saved';
+        emitState();
+      }
       if (!opts.isAuto) say('No changes to save to GitHub.');
       return { ok: true, unchanged: true };
     }
 
-    if (D.ok) await D.loadAssets(S.els).catch(() => {});
     const loftText = F.fileText();
     const svgText = S.els.length ? F.toSVG(S.els, { theme: S.theme, bg: true, pad: 20 }) : emptySvg();
     const commitMsg = (opts.message || '').trim() || ((isExistingLink ? 'Update ' : 'Add ') + targetPath.replace(/\.loft$/i, ''));
@@ -499,13 +523,13 @@
     G.error = '';
     emitState();
 
-    const base = `/repos/${enc(conn.owner)}/${enc(conn.repo)}`;
+    const base = `/repos/${enc(activeConn.owner)}/${enc(activeConn.repo)}`;
     let loftBlobSha = null, svgBlobSha = null;
 
     try {
       let headCommitSha = null, newCommitSha = null;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const ref = await api(`${base}/git/ref/heads/${G.encodePath(conn.branch)}`);
+        const ref = await api(`${base}/git/ref/heads/${G.encodePath(activeConn.branch)}`);
         headCommitSha = ref.object.sha;
         const headCommit = await api(`${base}/git/commits/${enc(headCommitSha)}`);
         const baseTreeSha = headCommit.tree.sha;
@@ -519,11 +543,11 @@
               if (e.kind !== 'notfound') throw e;
             }
             if (!remote) {
-              const conflict = { owner: conn.owner, repo: conn.repo, branch: conn.branch, path: targetPath, reason: 'deleted' };
+              const conflict = { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, reason: 'deleted' };
               throw makeErr({ kind: 'conflict', conflict, message: targetPath + ' was removed on GitHub since you opened it.' });
             }
             if (remote.sha !== link.blobSha) {
-              const conflict = { owner: conn.owner, repo: conn.repo, branch: conn.branch, path: targetPath, reason: 'changed', remoteSha: remote.sha };
+              const conflict = { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, reason: 'changed', remoteSha: remote.sha };
               throw makeErr({ kind: 'conflict', conflict, message: targetPath + ' changed on GitHub since you opened it.' });
             }
           }
@@ -535,8 +559,18 @@
             if (e.kind !== 'notfound') throw e;
           }
           if (existing) {
-            const conflict = { owner: conn.owner, repo: conn.repo, branch: conn.branch, path: targetPath, reason: 'exists', remoteSha: existing.sha };
+            const conflict = { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, reason: 'exists', remoteSha: existing.sha };
             throw makeErr({ kind: 'conflict', conflict, message: targetPath + ' already exists on GitHub.' });
+          }
+          let existingSvg = null;
+          try {
+            existingSvg = await api(`${base}/contents/${G.encodePath(svgPath)}?ref=${enc(headCommitSha)}`);
+          } catch (e) {
+            if (e.kind !== 'notfound') throw e;
+          }
+          if (existingSvg) {
+            const conflict = { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, svgPath, reason: 'svg_exists', remoteSha: existingSvg.sha };
+            throw makeErr({ kind: 'conflict', conflict, message: svgPath + ' already exists on GitHub.' });
           }
         }
 
@@ -562,7 +596,7 @@
         newCommitSha = newCommit.sha;
 
         try {
-          await api(`${base}/git/refs/heads/${G.encodePath(conn.branch)}`, {
+          await api(`${base}/git/refs/heads/${G.encodePath(activeConn.branch)}`, {
             method: 'PATCH',
             body: { sha: newCommitSha, force: false },
           });
@@ -570,7 +604,7 @@
         } catch (e) {
           if (e.kind === 'unprocessable' && attempt === 0) continue;
           if (e.kind === 'unprocessable') {
-            const conflict = { owner: conn.owner, repo: conn.repo, branch: conn.branch, path: targetPath, reason: 'changed' };
+            const conflict = { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, reason: 'changed' };
             throw makeErr({ kind: 'conflict', conflict, message: targetPath + ' changed on GitHub while saving.' });
           }
           throw e;
@@ -578,9 +612,9 @@
       }
 
       const nextLink = {
-        owner: conn.owner,
-        repo: conn.repo,
-        branch: conn.branch,
+        owner: activeConn.owner,
+        repo: activeConn.repo,
+        branch: activeConn.branch,
         path: targetPath,
         svgPath,
         blobSha: loftBlobSha,
@@ -593,15 +627,18 @@
       };
       await putLink(boardId, nextLink);
       lastCommitAt = Date.now();
-      retryTries = 0;
-      clearTimeout(retryTimer);
       G.tree = null;
       const dir = targetPath.includes('/') ? targetPath.slice(0, targetPath.lastIndexOf('/')) : '';
-      conn.lastFolder = dir;
-      saveConn();
+      if (conn && conn.owner === activeConn.owner && conn.repo === activeConn.repo && conn.branch === activeConn.branch) {
+        conn.lastFolder = dir;
+        saveConn();
+      }
 
       if (S.boardId === boardId) {
+        retryTries = 0;
+        clearTimeout(retryTimer);
         G.link = nextLink;
+        linkBoardId = boardId;
         G.conflict = null;
         G.error = '';
         G.state = G.fingerprint() === fp ? 'saved' : 'dirty';
@@ -611,20 +648,24 @@
       return { ok: true, commitSha: newCommitSha, path: targetPath, svgPath };
     } catch (err) {
       if (err.kind === 'conflict') {
-        clearTimeout(retryTimer);
         if (S.boardId === boardId) {
+          clearTimeout(retryTimer);
           G.conflict = err.conflict;
           G.error = err.message;
           G.state = 'conflict';
+          emitState();
+          if (!opts.isAuto) G.conflictDialog(err.conflict);
+          else say(`${targetPath} changed on GitHub. Nothing was overwritten.`, { bad: true, action: { label: 'See choices', run: () => G.conflictDialog(err.conflict) } });
+        } else {
+          emitState();
         }
-        emitState();
-        if (!opts.isAuto) G.conflictDialog(err.conflict);
-        else say(`${targetPath} changed on GitHub. Nothing was overwritten.`, { bad: true, action: { label: 'See choices', run: () => G.conflictDialog(err.conflict) } });
         return { ok: false, reason: 'conflict', conflict: err.conflict };
       }
 
       const pendingLink = {
-        ...(link && link.owner === conn.owner && link.repo === conn.repo && link.branch === conn.branch ? link : { owner: conn.owner, repo: conn.repo, branch: conn.branch, path: targetPath, svgPath }),
+        ...(link && link.owner === activeConn.owner && link.repo === activeConn.repo && link.branch === activeConn.branch
+          ? link
+          : { owner: activeConn.owner, repo: activeConn.repo, branch: activeConn.branch, path: targetPath, svgPath }),
         pendingSave: true,
         pendingPath: targetPath,
         pendingMessage: commitMsg,
@@ -632,55 +673,69 @@
       await putLink(boardId, pendingLink);
       if (S.boardId === boardId) {
         G.link = pendingLink;
+        linkBoardId = boardId;
         G.error = err.message;
       }
 
       if (err.kind === 'expired' || err.kind === 'auth' || err.kind === 'readonly') {
-        clearTimeout(retryTimer);
-        if (S.boardId === boardId) G.state = 'auth';
+        if (S.boardId === boardId) {
+          clearTimeout(retryTimer);
+          G.state = 'auth';
+          say(err.message, { bad: true, action: { label: 'GitHub', run: () => G.dialog('connect') } });
+        }
         emitState();
-        say(err.message, { bad: true, action: { label: 'GitHub', run: () => G.dialog('connect') } });
         return { ok: false, reason: err.kind, error: err };
       }
 
-      if (S.boardId === boardId) G.state = 'retry';
+      if (S.boardId === boardId) {
+        G.state = 'retry';
+        const waitMs = err.kind === 'ratelimit' ? err.retryAfterMs : Math.min(5 * 60 * 1000, G.RETRY_MS * 2 ** retryTries++);
+        scheduleRetry(waitMs);
+        say(err.message, { bad: true });
+      }
       emitState();
-      const waitMs = err.kind === 'ratelimit' ? err.retryAfterMs : Math.min(5 * 60 * 1000, G.RETRY_MS * 2 ** retryTries++);
-      scheduleRetry(waitMs);
-      say(err.message, { bad: true });
       return { ok: false, reason: err.kind || 'error', error: err };
     }
   };
 
   G.save = (opts) => {
-    saveQueue = saveQueue.then(() => doSave(opts), () => doSave(opts));
+    const req = { ...(opts || {}) };
+    if (!req.boardId) req.boardId = S.boardId;
+    if (req.gen == null) req.gen = recallGen;
+    saveQueue = saveQueue.then(() => doSave(req), () => doSave(req));
     return saveQueue;
   };
 
   // ---- autosave & retry ----
   const scheduleRetry = (waitMs) => {
     clearTimeout(retryTimer);
-    if (!G.isConnected() || !G.link || !G.link.pendingSave) return;
+    if (!G.isConnected() || !G.link || linkBoardId !== S.boardId || !G.link.pendingSave) return;
+    const expectedBoardId = S.boardId;
+    const expectedGen = recallGen;
+    const retryPath = G.link.pendingPath || G.link.path;
+    const retryMsg = G.link.pendingMessage;
     const ms = Math.max(200, waitMs != null ? waitMs : G.RETRY_MS);
     retryTimer = setTimeout(() => {
-      if (!G.isConnected() || !G.link || !G.link.pendingSave) return;
-      G.save({ path: G.link.pendingPath || G.link.path, message: G.link.pendingMessage, isAuto: true });
+      if (!G.isConnected() || S.boardId !== expectedBoardId || recallGen !== expectedGen || !G.link || linkBoardId !== expectedBoardId || !G.link.pendingSave) return;
+      G.save({ boardId: expectedBoardId, gen: expectedGen, path: retryPath, message: retryMsg, isAuto: true });
     }, ms);
   };
   const scheduleAutosave = () => {
     clearTimeout(autosaveTimer);
     if (!G.isConnected() || !conn.autosave || !isLinkedToConn() || !G.isDirty()) return;
     if (['saving', 'conflict', 'auth'].includes(G.state)) return;
+    const expectedBoardId = S.boardId;
+    const expectedGen = recallGen;
     const minPause = Math.min(4000, G.AUTOSAVE_MS);
     const delay = Math.max(minPause, lastCommitAt + G.AUTOSAVE_MS - Date.now());
     autosaveTimer = setTimeout(() => {
-      if (!G.isConnected() || !conn.autosave || !isLinkedToConn() || !G.isDirty()) return;
-      G.save({ isAuto: true });
+      if (!G.isConnected() || !conn.autosave || S.boardId !== expectedBoardId || recallGen !== expectedGen || linkBoardId !== expectedBoardId || !isLinkedToConn() || !G.isDirty()) return;
+      G.save({ boardId: expectedBoardId, gen: expectedGen, isAuto: true });
     }, delay);
   };
 
   const markDirty = () => {
-    if (!G.link) return;
+    if (!G.link || linkBoardId !== S.boardId) return;
     if (G.state === 'saved') {
       G.state = 'dirty';
       LB.emit('saving');
@@ -689,7 +744,7 @@
   LB.on('els', markDirty);
   LB.on('name', markDirty);
   LB.on('saved', () => {
-    if (!G.link) return;
+    if (!G.link || linkBoardId !== S.boardId) return;
     if (!['saving', 'conflict', 'auth', 'retry'].includes(G.state)) {
       const next = G.isDirty() ? 'dirty' : 'saved';
       if (G.state !== next) { G.state = next; LB.emit('saving'); }
@@ -697,9 +752,9 @@
     if (G.isConnected() && conn.autosave && isLinkedToConn() && G.isDirty()) scheduleAutosave();
   });
   addEventListener('online', () => {
-    if (G.isConnected() && G.link && G.link.pendingSave && G.state === 'retry') {
+    if (G.isConnected() && G.link && linkBoardId === S.boardId && G.link.pendingSave && G.state === 'retry') {
       clearTimeout(retryTimer);
-      G.save({ path: G.link.pendingPath || G.link.path, message: G.link.pendingMessage, isAuto: true });
+      G.save({ boardId: S.boardId, gen: recallGen, path: G.link.pendingPath || G.link.path, message: G.link.pendingMessage, isAuto: true });
     }
   });
 
@@ -739,11 +794,13 @@
   G.conflictDialog = (conflict) => {
     if (!conflict || !LB.ui) return;
     LB.editor.close();
-    const reasonText = conflict.reason === 'exists'
-      ? `${conflict.path} already exists on GitHub. Nothing was overwritten.`
-      : conflict.reason === 'deleted'
-        ? `${conflict.path} was removed on GitHub since you opened it. Nothing was overwritten.`
-        : `${conflict.path} changed on GitHub since you opened it. Nothing was overwritten.`;
+    const reasonText = conflict.reason === 'svg_exists'
+      ? `${conflict.svgPath || G.svgPathOf(conflict.path)} already exists on GitHub. Nothing was overwritten.`
+      : conflict.reason === 'exists'
+        ? `${conflict.path} already exists on GitHub. Nothing was overwritten.`
+        : conflict.reason === 'deleted'
+          ? `${conflict.path} was removed on GitHub since you opened it. Nothing was overwritten.`
+          : `${conflict.path} changed on GitHub since you opened it. Nothing was overwritten.`;
     const nameInput = h('input', { type: 'text', value: suggestCopyPath(conflict.path), 'aria-label': 'New file path' });
     const errBox = h('p', { class: 'gh-err', role: 'alert', hidden: true });
     const keepBtn = h('button', {
@@ -754,7 +811,7 @@
         try {
           const newPath = G.normalizePath(nameInput.value);
           const res = await G.save({ path: newPath, forceNewPath: true });
-          if (res.ok) d.close();
+          if (res.ok || res.reason === 'conflict' || res.reason === 'switched') d.close();
           else if (res.error) { errBox.textContent = res.error.message; errBox.hidden = false; }
         } catch (e) {
           errBox.textContent = e.message;
@@ -792,7 +849,7 @@
       errBox,
       h('div', { class: 'stack' },
         keepBtn,
-        conflict.reason !== 'deleted' ? theirsBtn : '',
+        conflict.reason !== 'deleted' && conflict.reason !== 'svg_exists' ? theirsBtn : '',
         h('button', { class: 'btn', onclick: () => d.close() }, 'Cancel')));
     const d = LB.ui.dialog('GitHub conflict', body);
   };
@@ -1000,7 +1057,7 @@
 
       if (G.state === 'conflict' && G.conflict) {
         out.push(h('div', { class: 'gh-warn' },
-          h('strong', {}, G.conflict.path + ' changed on GitHub.'),
+          h('strong', {}, G.error || (G.conflict.path + ' changed on GitHub.')),
           ' Nothing was overwritten.',
           h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn slim', onclick: () => G.conflictDialog(G.conflict) }, 'See choices'))));
       }
@@ -1014,7 +1071,7 @@
             const p = G.cleanPath(folderIn.value, nameIn.value);
             const forceNewPath = !!(linked && p !== G.link.path);
             const res = await G.save({ path: p, message: msgIn.value, forceNewPath });
-            if (res.ok && d.open) d.close();
+            if ((res.ok || res.reason === 'conflict' || res.reason === 'switched') && d.open) d.close();
             else if (res.error) { errBox.textContent = res.error.message; errBox.hidden = false; }
           } catch (e) {
             errBox.textContent = e.message;

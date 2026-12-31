@@ -108,7 +108,7 @@
         } else if (G.link) {
           const where = `${G.link.owner}/${G.link.repo}: ${G.link.path}`;
           if (G.state === 'saving') gh.push(note('Saving to ' + where + '...'));
-          else if (G.state === 'conflict' && G.conflict) gh.push(note(G.conflict.path + ' changed on GitHub. Nothing was overwritten.'), btn('See choices', () => { d.close(); G.conflictDialog(G.conflict); }, true));
+          else if (G.state === 'conflict' && G.conflict) gh.push(note((G.error || (G.conflict.path + ' changed on GitHub.')) + ' Nothing was overwritten.'), btn('See choices', () => { d.close(); G.conflictDialog(G.conflict); }, true));
           else if (G.state === 'auth') gh.push(note(G.error || 'Reconnect GitHub to save this board.'), btn('Connect GitHub', () => { d.close(); G.dialog('connect'); }, true));
           else if (G.state === 'retry') gh.push(note((G.error || 'Not saved to GitHub yet.') + ' Loftboard will try again.'), btn('Save to GitHub now', () => G.save({}), true));
           else if (G.state === 'saved' && !G.isDirty()) gh.push(note('Saved to GitHub at ' + where + '.'), btn('Open GitHub', () => { d.close(); G.dialog(); }));

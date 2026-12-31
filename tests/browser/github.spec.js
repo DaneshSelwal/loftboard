@@ -81,6 +81,8 @@ function createFakeGitHub(opts = {}) {
     offline: false,
     rateLimitLeft: 0,
     rateLimitStatus: 429,
+    holdBlob: null,
+    onBlobHeld: null,
     requests: [],
     commitsCreated: [],
     refUpdates: [],
@@ -242,6 +244,12 @@ function createFakeGitHub(opts = {}) {
 
         const body = req.postDataJSON();
         if (req.method() === 'POST' && sub === '/git/blobs') {
+          if (state.holdBlob) {
+            const gate = state.holdBlob;
+            state.holdBlob = null;
+            if (state.onBlobHeld) { const cb = state.onBlobHeld; state.onBlobHeld = null; cb(); }
+            await gate;
+          }
           const raw = body.encoding === 'base64' ? Buffer.from(body.content, 'base64').toString('utf8') : String(body.content || '');
           const sha = putBlob(raw);
           return json(201, { sha });
@@ -643,5 +651,118 @@ test('disconnect removes token and token never appears in URLs, exports, storage
   expect(after.connected).toBe(false);
   expect(after.sess).toBeNull();
   expect(after.loc).toBeNull();
+  H.clean(p);
+});
+
+test('saving a new board stops and offers another name when only the .svg exists', async ({ context }) => {
+  const existingSvg = '<svg xmlns="http://www.w3.org/2000/svg"><text>Keep existing SVG</text></svg>';
+  const fake = createFakeGitHub({
+    files: {
+      'lesson-1/boards/diagram.svg': existingSvg,
+    },
+  });
+  await fake.attach(context);
+  const p = await H.open(context);
+
+  await connectViaUI(p, fake);
+  await p.keyboard.press('Escape');
+
+  await H.box(p, 260, 220);
+  await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Brand New Board' }); S.commit(); });
+
+  await p.locator('#save-sign').click();
+  await p.getByRole('button', { name: 'Save to GitHub' }).click();
+  await p.getByLabel('Folder in repo').fill('lesson-1/boards');
+  await p.getByLabel('File name (.loft)').fill('diagram');
+  await p.getByRole('dialog').getByRole('button', { name: 'Save to GitHub' }).click();
+
+  await expect(p.getByRole('dialog')).toContainText('lesson-1/boards/diagram.svg');
+  await expect(p.getByRole('dialog')).toContainText('already exists');
+  await expect(p.getByRole('button', { name: 'Open theirs' })).toHaveCount(0);
+  expect(fake.commitsCreated.length).toBe(0);
+  expect(fake.getHeadFiles()['lesson-1/boards/diagram.svg']).toBe(existingSvg);
+
+  await expect(p.getByLabel('New file path')).toHaveValue('lesson-1/boards/diagram-copy.loft');
+  await p.getByRole('button', { name: 'Keep both (save under new name)' }).click();
+  await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
+
+  expect(fake.commitsCreated.length).toBe(1);
+  const files = fake.getHeadFiles();
+  expect(files['lesson-1/boards/diagram.svg']).toBe(existingSvg);
+  expect(files['lesson-1/boards/diagram.loft']).toBeUndefined();
+  expect(JSON.parse(files['lesson-1/boards/diagram-copy.loft']).items[0].text).toBe('Brand New Board');
+  expect(files['lesson-1/boards/diagram-copy.svg']).toContain('Brand');
+  H.clean(p);
+});
+
+test('switching boards while a save or retry is waiting never writes the new board to the old file', async ({ context }) => {
+  const fake = createFakeGitHub();
+  await fake.attach(context);
+  const p = await H.open(context);
+  await p.evaluate(() => { LB.github.RETRY_MS = 150; });
+
+  // Open Board A (intro.loft)
+  await connectViaUI(p, fake);
+  await p.locator('.gh-list').getByRole('button', { name: /^lesson-1\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /^boards\b/ }).click();
+  await p.locator('.gh-list').getByRole('button', { name: /intro\.loft/ }).click();
+  await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub');
+  const boardAId = await p.evaluate(() => LB.store.boardId);
+
+  // Part 1: waiting retry while switching to Board B
+  await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Board A offline edit' }); S.commit(); });
+  fake.offline = true;
+  await p.evaluate(() => LB.github.save({}));
+  await expect(p.locator('#save-sign')).toHaveText('Not saved to GitHub yet');
+
+  // Switch to Board B and draw private content
+  await p.evaluate(() => LB.boards.create({ name: 'Private B' }));
+  await expect(p.locator('#save-sign')).toHaveText('Saved in this browser');
+  await H.box(p, 260, 220);
+  await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Board B private' }); S.commit(); });
+
+  // Come back online while on Board B -> must NOT write Board B or fire Board A's retry onto Board B
+  fake.offline = false;
+  await p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await p.waitForTimeout(500);
+  expect(fake.commitsCreated.length).toBe(0);
+  expect(JSON.parse(fake.getHeadFiles()['lesson-1/boards/intro.loft']).items[0].text).toBe('Start here');
+  expect(await p.evaluate(() => LB.github.link)).toBeNull();
+  await expect(p.locator('#save-sign')).toHaveText('Saved in this browser');
+
+  // Switch back to Board A -> Board A's pending retry completes with Board A's content
+  await p.evaluate((id) => LB.boards.open(id), boardAId);
+  await expect(p.locator('#save-sign')).toHaveText('Saved to GitHub', { timeout: 10000 });
+  expect(fake.commitsCreated.length).toBe(1);
+  expect(JSON.parse(fake.getHeadFiles()['lesson-1/boards/intro.loft']).items[0].text).toBe('Board A offline edit');
+
+  // Part 2: switching boards while a save is mid-flight and queued saves are waiting
+  await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Board A v2' }); S.commit(); });
+  let releaseBlob;
+  fake.holdBlob = new Promise((resolve) => { releaseBlob = resolve; });
+  const blobHeld = new Promise((resolve) => { fake.onBlobHeld = resolve; });
+
+  await p.evaluate(() => { window.__s1 = LB.github.save({}); });
+  await blobHeld;
+
+  await p.evaluate(() => {
+    window.__s2 = LB.github.save({ path: 'lesson-1/boards/intro.loft' });
+    window.__s3 = LB.github.save({ path: 'lesson-1/boards/should-not-exist.loft' });
+  });
+
+  await p.evaluate(() => LB.boards.create({ name: 'Private B2' }));
+  await H.box(p, 300, 260);
+  await p.evaluate(() => { const S = LB.store; S.patch([S.els[0].id], { text: 'Board B must not leak' }); S.commit(); });
+
+  releaseBlob();
+  const [s1, s2, s3] = await p.evaluate(() => Promise.all([window.__s1, window.__s2, window.__s3]));
+  expect(s1.ok).toBe(true);
+  expect(s2).toEqual({ ok: false, reason: 'switched' });
+  expect(s3).toEqual({ ok: false, reason: 'switched' });
+
+  const finalFiles = fake.getHeadFiles();
+  expect(JSON.parse(finalFiles['lesson-1/boards/intro.loft']).items[0].text).toBe('Board A v2');
+  expect(finalFiles['lesson-1/boards/should-not-exist.loft']).toBeUndefined();
+  expect(await p.evaluate(() => LB.github.link)).toBeNull();
   H.clean(p);
 });
