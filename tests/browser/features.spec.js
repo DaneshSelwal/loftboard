@@ -55,7 +55,7 @@ test('boards can be searched and tagged, tags persist across reload, and Find ju
   await hit.click();
 
   await expect(p.locator('#board-name')).toHaveValue('Billing Notes');
-  expect(await p.evaluate(() => LB.store.selected()[0]?.text)).toBe('Stripe webhook retry');
+  await expect.poll(() => p.evaluate(() => LB.store.selected()[0]?.text)).toBe('Stripe webhook retry');
   H.clean(p);
 });
 
