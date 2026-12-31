@@ -1,6 +1,6 @@
 /* Loftboard offline support. Fresh files are used when online; the saved copy is used when not.
    Every script in index.html must also be listed here. */
-const NAME = 'loftboard-4';
+const NAME = 'loftboard-5';
 const FILES = [
   './',
   'index.html',
@@ -30,6 +30,7 @@ const FILES = [
   'js/live.js',
   'js/relay-address.js',
   'js/room.js',
+  'js/github.js',
   'js/saving.js',
   'js/ui.js',
   'js/sample.js',
@@ -38,7 +39,7 @@ const FILES = [
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(NAME).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('loftboard-') && k !== NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.method !== 'GET' || e.request.headers.has('authorization') || new URL(e.request.url).origin !== location.origin) return;
   // Always ask the server if a file changed, so an update never mixes old and new files.
   e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => {
     if (r.ok) { const copy = r.clone(); caches.open(NAME).then((c) => c.put(e.request, copy)); }

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com https://*.workers.dev wss://*.workers.dev http://127.0.0.1:* ws://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self'">
 <title>Loftboard</title>
 <meta name="description" content="A whiteboard for detailed diagrams and clear explanations.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -53,6 +54,7 @@
 <script src="js/live.js"></script>
 <script src="js/relay-address.js"></script>
 <script src="js/room.js"></script>
+<script src="js/github.js"></script>
 <script src="js/saving.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/sample.js"></script>

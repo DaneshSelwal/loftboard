@@ -28,6 +28,15 @@ Press `?` in the app for all shortcuts, or `Cmd/Ctrl + K` to search for any acti
 - `Cmd/Ctrl + B` lists your boards. Clearing the browser's data removes them, so keep important boards as files (`Cmd/Ctrl + S`).
 - Export makes PNG, SVG, PDF or a web page.
 
+## Save to GitHub
+- Click the branch button in the top left (or open **GitHub** from the menu) to connect a repository.
+- Use a fine-grained access token scoped to that one repository, with an expiration date and **Contents: Read and write** permission. By default the token is kept only until the tab closes; avoid remembering it on a shared computer.
+- Browse folders in the **Browse** tab and click any `.loft` or `.excalidraw` file to open it. Loftboard remembers which repo file a board belongs to.
+- Press `Cmd/Ctrl + Shift + S` (or **Save to GitHub**) to commit both the `.loft` file and its `.svg` picture in one commit. New boards ask for a folder and file name; unchanged boards make no commit.
+- The sign beside the board name shows **Saved in this browser**, **Saved to GitHub**, or **Not saved to GitHub yet**. Browser autosave always runs first; optional GitHub autosave in **Settings** is off at first and commits at most once every few minutes after changes.
+- If the file changed on GitHub since you opened it, Loftboard stops and offers **Keep both** or **Open theirs** without overwriting or force-pushing.
+- Open **History** to inspect earlier commits for the current board and open any old version as a separate copy. **Disconnect** removes your token from the browser.
+
 ## Work together
 - **Share a link** (when this copy of Loftboard has a relay): press **Share**, make the link and send it. Everybody who opens it is on the board with you, up to 12 people. Choose **Only look** for a link that cannot change anything.
 - If the connection drops, keep working. It comes back by itself and your changes are merged. If two people change the same item while apart, the later change wins.

@@ -65,6 +65,7 @@ js/access.js      working without a mouse
 sw.js             offline support
 js/live.js        live editing and merging
 js/comments.js    comment pins
+js/github.js      open and save boards in a GitHub repo
 tests/            checks that run in the browser
 docs/GUIDE.md     how to use it
 js/connect.js     attached arrows, routes, adding the next step
@@ -232,6 +233,7 @@ The owner asked for work to continue without questions, so these were decided an
 - **The file on the computer is never overwritten if something else changed it.** Loftboard stops and asks.
 - **If two people change the same item at the same moment, the later change wins** for that whole item. Changes to different items always both stay.
 - **Somebody invited only to look follows the owner's copy.** If they had their own changes, an earlier version is kept first.
+- **GitHub open and save (`js/github.js`).** Uses the Git Data API (`blobs`, `trees`, `commits`, `refs`) with `force: false` so `.loft` and `.svg` land in one commit and newer remote versions are never overwritten. Fine-grained tokens stay in `sessionStorage` until the tab closes unless the user opts into `localStorage`.
 
 ## Waiting for the owner
 
@@ -250,6 +252,7 @@ These need a download, a package, a server or a public step, so they were left o
 - Live editing between two real computers on different networks. It was checked between separate browsers on one machine.
 - The relay on Cloudflare itself. It was tested in Cloudflare's local runtime on GitHub.
 - Saving to a real file through the system's file window. A file inside the browser stood in for it.
+- Connecting to a real GitHub repository with a real fine-grained token. Browser tests used a fake GitHub API in Playwright.
 
 ## Log
 
@@ -262,3 +265,4 @@ These need a download, a package, a server or a public step, so they were left o
 - 2026-12-24: stage 6 built as far as it can go without a server or a public step. Checked in Chrome: edits from both sides, undo that leaves other people's work alone, work done while apart merged after rejoining, look-only invites enforced, comments kept out of exports. All 19 browser checks pass.
 - 2026-12-25: published on GitHub, with the app live on GitHub Pages. Checked on the live site in Chrome: drawing, reload, every export, a board link, offline use with the connection cut, no console errors, all 19 browser checks. The only thing to fix was a missing icon on the checks page.
 - 2026-12-26: live editing by one link (relay built, not online yet), STUN for direct invites, a Saved sign, lasting storage, saving to a file. Checked on GitHub Actions: strokes, pictures and typed text kept when a tab closes at once, two tabs, a full disk, and two and three browsers editing together with cut connections.
+- 2026-12-30: GitHub private repo open/save, `.loft` + `.svg` single-commit saves, optional autosave, conflict choices, commit history, tightened CSP, and fake GitHub API test suite.

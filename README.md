@@ -21,12 +21,14 @@ install, and no account. After the first visit the link also works offline.
 - Sticky notes, callouts, tables, code, pictures, frames as slides with full-screen presenting
 - Saves by itself, with a sign that shows it, and can keep a file on your computer up to date
 - Many boards, earlier versions, offline use, PNG, SVG, PDF and web page export, `.excalidraw` import
+- Open boards from your own GitHub repo (`.loft` and `.excalidraw`) and save `.loft` + `.svg` back in one commit
 - Live editing and comments: direct invites with no server of ours, or one encrypted link through a small
   relay you can run yourself for free ([how](relay/README.md))
 
 ## What leaves your computer
 
 - **Working alone:** nothing. Boards stay in your browser.
+- **GitHub (when you connect a repo):** requests go only to `https://api.github.com` with your fine-grained token in the `Authorization` header. By default the token stays only until the tab closes; if you choose **Remember on this computer**, note that other pages on `daneshselwal.github.io` share the same browser storage.
 - **Direct invite:** the board goes straight to the other person, encrypted. To find each other, both browsers
   ask a public STUN server (Cloudflare or Google), which sees your IP address and never the board.
 - **Share a link** (only when a relay is set up): everything is encrypted in the browser. The key is only in the
