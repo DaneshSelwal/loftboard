@@ -65,6 +65,29 @@
     const a = box(0, 0, { text: 'Board' }); S.set([a]);
     yes(!F.fileText().includes(tok) && !F.toSVG(S.els, { theme: 'light' }).includes(tok));
   });
+  await check('Minimap bounds and outline list frames and items cleanly', () => {
+    const f = LB.make('frame', { x: 0, y: 0, w: 300, h: 200, order: 1, text: 'Slide 1' });
+    const a = box(40, 40, { text: 'Inside' }), b = box(500, 400, { text: 'Outside' });
+    const mb = LB.nav.mapBox([f, a, b], { x: 0, y: 0, w: 100, h: 100 });
+    yes(mb.w >= 1000 && mb.h >= 650 && mb.x < 0 && mb.y < 0);
+    const items = LB.nav.outlineItems([a, f, b]);
+    is(items.map((x) => [x.kind, x.label, x.count]), [['frame', 'Slide 1', 1], ['rect', 'Outside', 0], ['rect', 'Inside', 0]]);
+  });
+  await check('Auto SVG includes light and dark styles and parses cleanly', () => {
+    const s = F.toSVG([box(0, 0, { text: 'Hello', fill: 'blue' })], { theme: 'auto', bg: true });
+    yes(s.includes('@media (prefers-color-scheme:dark)') && s.includes('--lb-bg:') && s.includes('var(--lb-'));
+    yes(!new DOMParser().parseFromString(s, 'image/svg+xml').querySelector('parsererror'));
+  });
+  await check('Mermaid export round-trips shapes and arrows back through the parser', () => {
+    const a = box(0, 0, { text: 'Login' }), b = LB.make('diamond', { x: 0, y: 180, w: 120, h: 80, text: 'Valid?' });
+    const c = LB.make('database', { x: 0, y: 360, w: 120, h: 80, text: 'Users' });
+    const l1 = LB.make('line', { from: { id: a.id }, to: { id: b.id }, startHead: 'none', endHead: 'arrow' });
+    const l2 = LB.make('line', { from: { id: b.id }, to: { id: c.id }, startHead: 'none', endHead: 'arrow', strokeStyle: 'dashed', text: 'yes' });
+    const m = LB.toMermaid([a, b, c, l1, l2]);
+    const g = LB.parseDiagram(m);
+    is(g.nodes.map((x) => x.text + ':' + x.type), ['Login:rect', 'Valid?:diamond', 'Users:database']);
+    is(g.edges.map((e) => [e.text, e.dashed, e.heads]), [['', false, 1], ['yes', true, 1]]);
+  });
 
   document.getElementById('sum').textContent = bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed';
   document.title = (bad ? 'Failed: ' + bad : 'Passed') + ' - Loftboard checks';

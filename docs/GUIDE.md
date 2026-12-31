@@ -25,8 +25,9 @@ Press `?` in the app for all shortcuts, or `Cmd/Ctrl + K` to search for any acti
 ## Keep and share
 - Boards save by themselves in this browser. The sign beside the board's name says **Saving**, **Saved** or **Not saved**. Click it to see where the board is kept.
 - In that window you can also **choose a file** (Chrome and Edge on a computer). Loftboard then writes every change to it. If the browser asks for permission again after a restart, the sign says **File paused**: click it and allow it.
-- `Cmd/Ctrl + B` lists your boards. Clearing the browser's data removes them, so keep important boards as files (`Cmd/Ctrl + S`).
-- Export makes PNG, SVG, PDF or a web page.
+- `Cmd/Ctrl + B` lists your boards, lets you add **Tags**, and searches board titles, tags, and text inside boards. `Cmd/Ctrl + F` finds text on this board and lets you jump straight to matches in other boards.
+- Use **Outline** (`Shift + O`) to filter, jump to, reorder, or lock frames and items, and **Minimap** (`Alt + M`) in the bottom-right corner to pan large boards by dragging.
+- Export makes PNG, SVG (Light, Dark, or **Auto** light/dark for READMEs), PDF, a web page, **Copy SVG**, or **Copy Mermaid**, and can export a whole board, a selection, or a single frame.
 
 ## Save to GitHub
 - Click the branch button in the top left (or open **GitHub** from the menu) to connect a repository.
