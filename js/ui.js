@@ -195,26 +195,59 @@
   UI.exportDialog = () => {
     LB.editor.close();
     if (!S.els.length) return LB.emit('toast', { text: 'Draw something first, then export it.' });
-    const st = { scale: 2, bg: true, theme: S.theme, only: false, keep: false };
+    const frames = LB.frames ? LB.frames() : [];
+    const selFrame = S.sel.size === 1 && S.selected()[0].type === 'frame' ? S.selected()[0].id : (frames[0] && frames[0].id) || null;
+    const st = { scale: 2, bg: true, theme: S.theme, scope: 'all', frameId: selFrame, keep: false };
     const pic = h('div', { class: 'preview' }), form = h('div', { class: 'fields' });
-    const els = () => { const ids = new Set(LB.withChildren ? LB.withChildren([...S.sel]) : S.sel); return st.only && ids.size ? S.els.filter((e) => ids.has(e.id)) : S.els; };
+    const curFrame = () => frames.find((f) => f.id === st.frameId) || frames[0] || null;
+    const els = () => {
+      if (st.scope === 'sel') {
+        const ids = new Set(LB.withChildren ? LB.withChildren([...S.sel]) : S.sel);
+        if (ids.size) return S.els.filter((e) => ids.has(e.id));
+      }
+      if (st.scope === 'frame') {
+        const f = curFrame();
+        if (f) {
+          const fb = LB.bounds(f);
+          return S.els.filter((e) => e.type !== 'frame' && LB.boxesTouch(LB.paintBounds(e), fb));
+        }
+      }
+      return S.els;
+    };
+    const boxOf = () => {
+      if (st.scope === 'frame') { const f = curFrame(); if (f) return LB.bounds(f); }
+      return null;
+    };
+    const rasterOpts = () => ({ ...st, theme: st.theme === 'auto' ? S.theme : st.theme, box: boxOf() });
+    const svgOpts = () => ({ ...st, box: boxOf() });
     const field = (name, ctl) => h('div', { class: 'field' }, h('span', {}, name), ctl);
     const draw = () => {
-      const b = F.box(els()), c = F.toCanvas(els(), { ...st, scale: Math.min(2, 900 / Math.max(b.w, b.h)) });
+      const list = els(), b = boxOf() || F.box(list), ro = rasterOpts();
+      const c = F.toCanvas(list, { ...ro, scale: Math.min(2, 900 / Math.max(b.w, b.h)) });
       pic.replaceChildren(c); pic.classList.toggle('clear', !st.bg);
       const upd = (k) => (v) => { st[k] = v; draw(); };
+      const scopes = [['all', 'Whole board']];
+      if (S.sel.size) scopes.push(['sel', 'Selection']);
+      if (frames.length) scopes.push(['frame', 'Frame']);
+      const framePick = st.scope === 'frame' && frames.length ? h('select', {
+        'aria-label': 'Frame to export',
+        onchange: (e) => { st.frameId = e.target.value; draw(); },
+      }, frames.map((f, i) => h('option', { value: f.id, selected: f.id === (curFrame() && curFrame().id) }, (i + 1) + '. ' + (f.text || 'Frame ' + (f.order || i + 1))))) : '';
       form.replaceChildren(
-        S.sel.size ? field('What', UI.segments('What', [[false, 'Whole board'], [true, 'Selection']], st.only, upd('only'))) : '',
+        scopes.length > 1 ? field('What', UI.segments('What', scopes, st.scope, upd('scope'))) : '',
+        framePick,
         field('Background', UI.segments('Background', [[true, 'Paper'], [false, 'See-through']], st.bg, upd('bg'))),
-        field('Colours', UI.segments('Colours', [['light', 'Light'], ['dark', 'Dark']], st.theme, upd('theme'))),
+        field('Colours', UI.segments('Colours', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], st.theme, upd('theme'))),
+        st.theme === 'auto' ? h('p', { class: 'note' }, 'Auto SVG adapts to light and dark mode.') : '',
         field('PNG size', UI.segments('PNG size', [[1, '1×'], [2, '2×'], [4, '4×']], st.scale, upd('scale'))),
         h('p', { class: 'note' }, `${Math.round(b.w * st.scale)} × ${Math.round(b.h * st.scale)} pixels`),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.keep, onchange: (e) => { st.keep = e.target.checked; } }), 'PNG and SVG can be opened again for editing'),
         h('div', { class: 'stack two-up' },
-          h('button', { class: 'btn main', onclick: () => F.exportPNG(els(), st) }, 'Download PNG'),
-          h('button', { class: 'btn', onclick: () => F.exportSVG(els(), st) }, 'Download SVG'),
-          h('button', { class: 'btn', onclick: () => F.copyPNG(els(), st) }, 'Copy picture'),
-          UI.exportExtras.map((f) => f(els, st))));
+          h('button', { class: 'btn main', onclick: () => F.exportPNG(els(), rasterOpts()) }, 'Download PNG'),
+          h('button', { class: 'btn', onclick: () => F.exportSVG(els(), svgOpts()) }, 'Download SVG'),
+          h('button', { class: 'btn', onclick: () => F.copySVG(els(), svgOpts()) }, 'Copy SVG'),
+          h('button', { class: 'btn', onclick: () => F.copyPNG(els(), rasterOpts()) }, 'Copy picture'),
+          UI.exportExtras.map((f) => f(els, ro))));
     };
     draw();
     UI.dialog('Export', h('div', { class: 'export' }, pic, form), 'wide');

@@ -32,7 +32,7 @@
       const c = F.toCanvas(items, { theme: o.theme, bg: true, box, scale: Math.min(3, 3600 / Math.max(box.w, box.h)) });
       return { w: box.w * 0.75, h: box.h * 0.75, pw: c.width, ph: c.height, jpg: bytesOf(c.toDataURL('image/jpeg', 0.92)) };
     };
-    return frames.length ? frames.map((f) => page(S.els.filter((e) => e.type !== 'frame' && LB.boxesTouch(LB.paintBounds(e), LB.bounds(f))), LB.bounds(f))) : [page(els, F.box(els, 30))];
+    return frames.length ? frames.map((f) => page(S.els.filter((e) => e.type !== 'frame' && LB.boxesTouch(LB.paintBounds(e), LB.bounds(f))), LB.bounds(f))) : [page(els, o.box || F.box(els, 30))];
   };
   F.exportPDF = async (els, o) => { try { await LB.picturesReady(S.els); F.download(F.makePDF(F.pdfPages(els, o)), fileName() + '.pdf'); say('PDF saved to your downloads'); } catch (e) { say('The PDF could not be made. ' + e.message, true); } };
 
