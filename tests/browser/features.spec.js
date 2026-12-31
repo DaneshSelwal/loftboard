@@ -48,7 +48,7 @@ test('boards can be searched and tagged, tags persist across reload, and Find ju
   await expect(p.locator('#board-name')).toHaveValue('Auth Plan');
 
   await p.evaluate(() => LB.palette('find'));
-  await p.getByLabel('Find').fill('webhook');
+  await p.getByRole('combobox', { name: 'Find' }).fill('webhook');
   const hit = p.getByRole('option', { name: /Stripe webhook retry/ });
   await expect(hit).toBeVisible();
   await expect(hit).toContainText('In: Billing Notes');
