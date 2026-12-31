@@ -190,6 +190,14 @@ Changes merge item by item with Loftboard's own small clock-based code, so Yjs w
 - Two people can edit one board, lose connection, reconnect, and lose nothing.
 - A newcomer can run and change the project using only the README.
 
+## Everyday improvements (in progress)
+
+Chosen for the biggest everyday payoff while keeping Loftboard zero-package, offline, private in the browser, and backwards-compatible with old boards:
+
+1. **Find across all boards, plus board search and tags** — makes large personal board collections easy to organize and lets `Cmd/Ctrl + F` jump straight to matching text inside another board.
+2. **Big-board navigation: interactive Minimap and Outline panel** — keeps you oriented when zoomed into dense diagrams, lets you pan by dragging the minimap, and provides one-click jump, lock/unlock, and reordering for frames and items.
+3. **Easier export: Auto light/dark SVG, Copy SVG, single-frame export, and Mermaid export** — makes SVGs adapt automatically in light/dark READMEs and notes, copies SVG or Mermaid text in one click, and exports a single slide frame without manual selection.
+
 ## Next useful features
 
 Ordered best-first (not built yet):
