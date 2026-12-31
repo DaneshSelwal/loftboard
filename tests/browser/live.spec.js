@@ -96,3 +96,16 @@ for (const kind of ['chromium', 'firefox']) test('direct invite and reply still 
   await link(b, false); await H.same([a, b], 1); await H.box(b, 600, 200); await H.same([a, b], 2); await link(c, true); await H.same([a, b, c], 2);
   await H.box(b, 600, 400); await H.same([a, b, c], 3); await H.box(c, 800, 400); await H.same([a, b, c], 3); H.clean(a, b, c);
 });
+test('relay address ignores extra spaces, trailing slashes, and /health', async ({ context }) => {
+  const wire = await H.wire();
+  try {
+    await context.addInitScript((u) => { window.LOFTBOARD_RELAY = '  ' + u + '/health/  '; }, wire.url);
+    const p = await H.open(context);
+    expect(await p.evaluate(() => LB.live.canShare())).toBe(true);
+    expect(await p.evaluate(() => LB.live.relayUp())).toBe(true);
+    await expect(p.locator('#share')).toBeVisible();
+    H.clean(p);
+  } finally {
+    wire.close();
+  }
+});
