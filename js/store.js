@@ -197,7 +197,7 @@
   /** The board itself changed, not only the view. */
   S.touched = () => { if (!S.ready) return; changes++; if (S.saveState !== 'bad') mark('saving'); S.saveSoon(); };
   S.savePrefs = () => {
-    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid, uiScale: S.uiScale, who: S.who })); } catch (e) { /* storage is off */ }
+    try { localStorage.setItem(PREFS, JSON.stringify({ theme: S.theme, style: S.style, lock: S.lock, snapGrid: S.snapGrid, minimap: !!S.minimap, uiScale: S.uiScale, who: S.who })); } catch (e) { /* storage is off */ }
   };
   S.loadPrefs = () => {
     let p = {};
@@ -206,7 +206,7 @@
     const st = p.style || {};
     for (const k in DEFAULT_STYLE) if (typeof st[k] === typeof DEFAULT_STYLE[k]) S.style[k] = st[k];
     S.who = typeof p.who === 'string' ? p.who.slice(0, 40) : '';
-    S.lock = !!p.lock; S.snapGrid = !!p.snapGrid; S.uiScale = [1, 1.15, 1.3].includes(p.uiScale) ? p.uiScale : 1;
+    S.lock = !!p.lock; S.snapGrid = !!p.snapGrid; S.minimap = !!p.minimap; S.uiScale = [1, 1.15, 1.3].includes(p.uiScale) ? p.uiScale : 1;
   };
   LB.on('els', S.touched); LB.on('name', S.touched); LB.on('view', S.saveSoon); LB.on('doc', S.saveSoon);
   LB.on('style', S.savePrefs); LB.on('theme', S.savePrefs);

@@ -171,7 +171,7 @@
     if (first) first.focus({ preventScroll: true });
   };
   addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target) && !(menuFrom && menuFrom.contains(e.target))) UI.closeMenu(); }, true);
-  UI.MAIN = ['boards', 'new', 'open', 'save', 'github-save', 'github', 'export', 'versions', 'saving', 'together', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
+  UI.MAIN = ['boards', 'new', 'open', 'save', 'github-save', 'github', 'export', 'versions', 'saving', 'together', '-', 'templates', 'text-diagram', 'mind-map', 'search', 'find', '-', 'outline', 'minimap', 'grid', 'snap-grid', 'theme', 'ui-size', '-', 'sample', 'help'];
   UI.CONTEXT = ['edit-text', '-', 'cut', 'copy', 'paste', 'duplicate', '-', 'copy-style', 'paste-style', '-', 'front', 'forward', 'backward', 'send-back', '-', 'group', 'ungroup', 'join', 'tidy', 'frame-selection', 'keep-piece', 'lock', 'unlock', '-', 'delete'];
   UI.CONTEXT_EMPTY = ['paste', 'select-all', '-', 'fit', 'grid', 'theme', '-', 'export'];
 
@@ -295,7 +295,9 @@
     const pct = h('button', { class: 'plain pct', 'data-tip': 'Zoom to 100%', onclick: () => LB.run('zoom-100') });
     const zoom = () => { const t = Math.round(S.view.z * 100) + '%'; if (pct.textContent !== t) pct.textContent = t; };
     LB.on('view', zoom); LB.on('doc', zoom); zoom();
-    $('zoom').replaceChildren(UI.button('zoom-out'), pct, UI.button('zoom-in'), UI.button('fit'));
+    const outBtn = Object.assign(UI.button('outline'), { id: 'outline-btn' });
+    const mapBtn = Object.assign(UI.button('minimap'), { id: 'minimap-btn' });
+    $('zoom').replaceChildren(outBtn, mapBtn, UI.button('zoom-out'), pct, UI.button('zoom-in'), UI.button('fit'));
   }
 
   // ---- style panel ----
@@ -417,6 +419,7 @@
 
   UI.init = () => {
     bars(); rail(); panel();
+    if (LB.nav) LB.nav.init();
     const applyTheme = () => { document.documentElement.dataset.theme = S.theme; panel(true); };
     LB.on('theme', applyTheme); LB.emit('theme');
     let queued = false;

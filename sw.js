@@ -1,6 +1,6 @@
 /* Loftboard offline support. Fresh files are used when online; the saved copy is used when not.
    Every script in index.html must also be listed here. */
-const NAME = 'loftboard-5';
+const NAME = 'loftboard-6';
 const FILES = [
   './',
   'index.html',
@@ -32,6 +32,7 @@ const FILES = [
   'js/room.js',
   'js/github.js',
   'js/saving.js',
+  'js/navigate.js',
   'js/ui.js',
   'js/sample.js',
   'js/main.js',
