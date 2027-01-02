@@ -229,7 +229,9 @@ button.gh-row:hover { background: var(--soft); }
 .outline-acts .plain { min-width: 24px; height: 26px; padding: 0 3px; }
 .outline-acts .plain svg { width: 15px; height: 15px; }
 #minimap, .outline { zoom: var(--ui-zoom, 1); }
+/* The style panel ends above the minimap, so neither hides the other. */
+@media (min-width: 701px) { body.with-minimap .inspector { max-height: calc(100vh / var(--ui-zoom, 1) - 280px); } }
 @media (max-width: 700px) {
-  #minimap { right: 8px; bottom: 118px; }
+  #minimap { right: 8px; top: 64px; bottom: auto; }
   .outline { left: 8px; right: 8px; top: auto; bottom: 118px; width: auto; max-height: 36vh; }
 }

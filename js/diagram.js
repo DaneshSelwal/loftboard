@@ -29,7 +29,7 @@
       if (d) { dir = /right|LR/i.test(d[1]) ? 'right' : 'down'; continue; }
       if (mermaid && /^(subgraph|end|style|classDef|class|click|linkStyle|accTitle|accDescr)\b/i.test(line)) { skipped++; continue; }
       if (mermaid) line = line.replace(/--\s+([^|>-][^|>]*?)\s+-->/g, '-->|$1|').replace(/--\s+([^|>-][^|>]*?)\s+---/g, '---|$1|');
-      const parts = line.split(/\s*(<-->|<->|-\.->|-->|==>|->|=>|→|---|--)\s*/);
+      const parts = line.split(/\s*(<-\.->|<-->|<->|-\.->|-\.-|-->|==>|->|=>|→|---|--)\s*/);
       if (parts.length < 3) { if (parts[0]) node(parts[0]); continue; }
       let last = null, label = null;
       if (!mermaid) { const m = /^(.*\S)\s*:\s+(.+)$/.exec(parts[parts.length - 1]); if (m) { parts[parts.length - 1] = m[1]; label = m[2]; } }
@@ -39,7 +39,7 @@
         const ids = (mermaid ? t.split(/\s+&\s+/) : [t]).map(node).filter(Boolean);
         if (last && ids.length) {
           const a = parts[i - 1];
-          for (const p of last) for (const q of ids) edges.push({ a: p, b: q, text: tag || (i === parts.length - 1 && label) || '', dashed: a === '-.->' || (!mermaid && a === '-->'), heads: a.startsWith('<') ? 2 : a === '--' || a === '---' ? 0 : 1 });
+          for (const p of last) for (const q of ids) edges.push({ a: p, b: q, text: tag || (i === parts.length - 1 && label) || '', dashed: a.includes('.') || (!mermaid && a === '-->'), heads: a.startsWith('<') ? 2 : a === '--' || a === '---' || a === '-.-' ? 0 : 1 });
         }
         if (ids.length) last = ids;
       }
@@ -277,16 +277,19 @@
       if (e.type === 'hexagon') return `{{${q}}}`;
       return `[${q}]`;
     };
+    const words = (e) => (e.type === 'table' ? (e.cells || []).map((row) => row.filter(Boolean).join(', ')).filter(Boolean).join('\n') : e.text);
     const def = (e) => {
       const id = ids.get(e.id);
       if (seen.has(id)) return id;
       seen.add(id);
-      return id + wrap(e, clean(e.text, id));
+      return id + wrap(e, clean(words(e), id));
     };
     const lines = ['flowchart ' + dir];
     for (const e of edges) {
-      const a = byId.get(e.from.id), b = byId.get(e.to.id);
-      const arrow = e.startHead !== 'none' && e.endHead !== 'none' ? '<-->' : e.startHead === 'none' && e.endHead === 'none' ? '---' : (e.strokeStyle === 'dashed' || e.strokeStyle === 'dotted') ? '-.->' : '-->';
+      let a = byId.get(e.from.id), b = byId.get(e.to.id);
+      const atStart = e.startHead !== 'none', atEnd = e.endHead !== 'none', dashed = e.strokeStyle === 'dashed' || e.strokeStyle === 'dotted';
+      if (atStart && !atEnd) [a, b] = [b, a]; // Mermaid arrows always point to the second shape
+      const arrow = atStart && atEnd ? (dashed ? '<-.->' : '<-->') : !atStart && !atEnd ? (dashed ? '-.-' : '---') : dashed ? '-.->' : '-->';
       const tag = e.text ? String(e.text).replace(/"/g, "'").replace(/\|/g, '/').replace(/\r?\n/g, ' ').trim() : '';
       lines.push(`  ${def(a)} ${tag ? `${arrow}|"${tag}"|` : arrow} ${def(b)}`);
     }

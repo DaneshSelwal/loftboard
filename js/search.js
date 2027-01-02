@@ -3,7 +3,7 @@
   'use strict';
   const LB = window.LB, S = LB.store, R = LB.view, h = LB.h, L = LB.lateCommands;
   const textOf = (LB.itemText = (e) => (!e ? '' : e.type === 'table' ? (Array.isArray(e.cells) ? e.cells.flat().filter(Boolean).join(', ') : '') : e.text || ''));
-  const found = (e) => ({ label: textOf(e).replace(/\s+/g, ' ').slice(0, 90), icon: e.type === 'frame' ? 'frame' : 'find', hint: e.type === 'frame' ? 'Frame' : 'On the board', run: () => { S.setTool('select'); S.select([e.id]); const b = LB.bounds(e); R.glide(R.fitBox(b, Math.min(R.w, R.h) * 0.3, Math.max(1, Math.min(S.view.z, 2)))); } });
+  const found = (e) => ({ label: textOf(e).replace(/\s+/g, ' ').slice(0, 90), full: textOf(e).replace(/\s+/g, ' ').trim(), icon: e.type === 'frame' ? 'frame' : 'find', hint: e.type === 'frame' ? 'Frame' : 'On the board', run: () => { S.setTool('select'); S.select([e.id]); const b = LB.bounds(e); R.glide(R.fitBox(b, Math.min(R.w, R.h) * 0.3, Math.max(1, Math.min(S.view.z, 2)))); } });
   /** Lower is better. Whole words and early matches come first; letters in order still count. */
   const score = (text, q) => {
     const t = text.toLowerCase(), i = t.indexOf(q);
@@ -11,6 +11,15 @@
     const words = q.split(/\s+/); if (words.length > 1 && words.every((w) => t.includes(w))) return 3;
     let k = 0; for (const c of t) if (c === q[k]) k++;
     return k === q.length && q.length > 2 ? 5 : null;
+  };
+  /** Long text is searched to its end. A match past the part shown brings the words around it into the row. */
+  const match = (r, q) => {
+    const s = score(r.search || r.label, q);
+    if (!r.full || r.full.length <= 90 || (s != null && s <= 3)) return { r, s };
+    const deep = score(r.full, q);
+    if (deep == null || deep > 3) return { r, s };
+    const at = Math.max(0, r.full.toLowerCase().indexOf(deep === 3 ? q.split(/\s+/)[0] : q) - 30);
+    return { r: { ...r, label: (at ? '…' : '') + r.full.slice(at, at + 90) }, s: deep };
   };
   LB.paletteExtras = []; // functions returning more rows
   const styleRows = () => {
@@ -49,8 +58,8 @@
       else {
         const pool = finding ? board.concat(otherBoardRows) : commands.concat(more, board, otherBoardRows);
         rows = pool.map((r, i) => {
-          const base = score(r.search || r.label, q);
-          return { r, s: base == null ? null : base + (r.other ? 0.5 : 0), i };
+          const m = match(r, q);
+          return { r: m.r, s: m.s == null ? null : m.s + (r.other ? 0.5 : 0), i };
         }).filter((x) => x.s != null && !(finding && x.s > 3.5)).sort((a, b) => a.s - b.s || a.i - b.i).slice(0, 60).map((x) => x.r);
       }
       at = 0;
@@ -63,7 +72,8 @@
         const next = [];
         for (const r of all) {
           if (r.binned || r.id === S.boardId) continue;
-          const tagText = Array.isArray(r.tags) ? r.tags.join(' ') : '';
+          // One row for the board itself, so its name or a tag does not list everything on it. Command search already has these.
+          if (finding) next.push({ label: 'Open board: ' + r.name, icon: 'boards', hint: Array.isArray(r.tags) && r.tags.length ? r.tags.join(', ') : 'Board', search: r.name + (Array.isArray(r.tags) ? ' ' + r.tags.join(' ') : ''), other: true, run: () => LB.boards.open(r.id) });
           for (const e of (r.doc && r.doc.items) || []) {
             const raw = textOf(e).replace(/\s+/g, ' ').trim();
             if (!raw) continue;
@@ -72,7 +82,7 @@
               label,
               icon: e.type === 'frame' ? 'frame' : 'boards',
               hint: 'In: ' + r.name,
-              search: label + ' ' + r.name + (tagText ? ' ' + tagText : ''),
+              full: raw,
               other: true,
               run: async () => {
                 await LB.boards.open(r.id);

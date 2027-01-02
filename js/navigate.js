@@ -41,32 +41,35 @@
     return { x, y, w, h: h2 };
   };
 
-  /** Ordered entries for the outline panel: frames first, then items topmost-first. */
+  const slideOrder = (els) => els.filter((e) => e.type === 'frame').sort((a, b) => (a.order || 0) - (b.order || 0) || a.y - b.y || a.x - b.x);
+  /** Ordered entries for the outline panel: frames first, then items topmost-first. top and bottom: the ends of each part. */
   N.outlineItems = (els) => {
     const list = Array.isArray(els) ? els : [];
-    const frames = list.filter((e) => e.type === 'frame').sort((a, b) => (a.order || 0) - (b.order || 0) || a.y - b.y || a.x - b.x);
+    const frames = slideOrder(list);
     const rest = list.filter((e) => e.type !== 'frame');
     const out = frames.map((f, idx) => {
       const fb = LB.bounds(f);
       let count = 0;
       for (const e of rest) if (LB.boxInside(LB.bounds(e), fb)) count++;
-      return { id: f.id, kind: 'frame', label: itemLabel(f, idx + 1), icon: 'frame', locked: !!f.locked, group: f.group || null, order: f.order || idx + 1, count };
+      return { id: f.id, kind: 'frame', label: itemLabel(f, idx + 1), icon: 'frame', locked: !!f.locked, group: f.group || null, order: f.order || idx + 1, count, top: idx === 0, bottom: idx === frames.length - 1 };
     });
     for (let i = rest.length - 1; i >= 0; i--) {
       const e = rest[i];
-      out.push({ id: e.id, kind: e.type, label: itemLabel(e), icon: itemIcon(e), locked: !!e.locked, group: e.group || null, order: null, count: 0 });
+      out.push({ id: e.id, kind: e.type, label: itemLabel(e), icon: itemIcon(e), locked: !!e.locked, group: e.group || null, order: null, count: 0, top: i === rest.length - 1, bottom: i === 0 });
     }
     return out;
   };
 
   let mapBoxEl = null, mapCanvas = null, mapCtx = null, mapQueued = false, lastMap = null, dragMap = null;
   let outlineEl = null, filterIn = null, listEl = null, countEl = null, filterText = '';
+  let rows = new Map(), marked = new Set(), shownNow = '', outlineTimer = 0, outlineSince = 0;
 
   const syncButtons = () => {
     const mb = document.getElementById('minimap-btn');
     if (mb) mb.setAttribute('aria-pressed', String(!!S.minimap));
     const ob = document.getElementById('outline-btn');
     if (ob) ob.setAttribute('aria-pressed', String(N.outlineOpen));
+    document.body.classList.toggle('with-minimap', !!S.minimap); // the style panel leaves room for it
   };
 
   const computeTransform = (box) => {
@@ -162,13 +165,27 @@
     if (S.minimap) askMinimap();
   };
 
+  /** Move a row one place in the outline: up is 1, down is -1. Frames change their place as slides, items their place front to back. */
   const moveOrder = (id, dir) => {
-    const i = S.els.findIndex((e) => e.id === id), j = i + dir;
-    if (i < 0 || j < 0 || j >= S.els.length) return;
-    const next = S.els.slice();
-    [next[i], next[j]] = [next[j], next[i]];
-    S.set(next);
+    const el = S.get(id);
+    if (!el) return;
+    if (el.type === 'frame') {
+      const list = slideOrder(S.els), i = list.indexOf(el), j = i - dir;
+      if (!list[j]) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      const place = new Map(list.map((f, k) => [f.id, k + 1]));
+      S.patch([...place.keys()], (f) => (f.order === place.get(f.id) ? f : { ...f, order: place.get(f.id) }));
+    } else {
+      const next = S.els.slice(), i = next.indexOf(el);
+      let j = i + dir;
+      while (next[j] && next[j].type === 'frame') j += dir; // frames have their own part of the list
+      if (!next[j]) return;
+      next.splice(i, 1);
+      next.splice(j, 0, el);
+      S.set(next);
+    }
     S.commit();
+    drawOutline();
   };
 
   const toggleLock = (id) => {
@@ -179,6 +196,7 @@
       return { ...x, locked: true };
     });
     S.commit();
+    drawOutline();
   };
 
   const focusItem = (id) => {
@@ -189,57 +207,66 @@
     R.glide(R.fitBox(LB.bounds(el), Math.min(R.w, R.h) * 0.25, Math.max(1, Math.min(S.view.z, 1.8))));
   };
 
+  /** Show which rows are selected, touching only the rows that changed. */
+  const markRows = () => {
+    if (!outlineEl || !N.outlineOpen) return;
+    const mark = (id, on) => {
+      const row = rows.get(id);
+      if (!row) return;
+      row.classList.toggle('on', on);
+      if (on) row.firstChild.setAttribute('aria-current', 'true'); else row.firstChild.removeAttribute('aria-current');
+    };
+    for (const id of marked) if (!S.sel.has(id)) mark(id, false);
+    for (const id of S.sel) if (!marked.has(id)) mark(id, true);
+    marked = new Set(S.sel);
+  };
+
+  const outlineRow = (it) => {
+    const frame = it.kind === 'frame';
+    const act = (name, label, icon, run, more) => h('button', { class: 'plain', 'data-act': name, 'aria-label': label + ': ' + it.label, 'data-tip': label, icon, onclick: run, ...more });
+    return h('div', { class: 'outline-row' + (it.locked ? ' locked' : ''), 'data-id': it.id },
+      h('button', { class: 'outline-pick', 'data-act': 'pick', onclick: () => focusItem(it.id) },
+        h('span', { class: 'mi', icon: it.icon }),
+        h('span', { class: 'ml' }, it.label),
+        frame ? h('small', { class: 'gh-meta' }, String(it.count)) : ''),
+      h('div', { class: 'outline-acts' },
+        act('up', frame ? 'Show slide earlier' : 'Bring forward', 'up', () => moveOrder(it.id, 1), { disabled: it.top }),
+        act('down', frame ? 'Show slide later' : 'Send backward', 'down', () => moveOrder(it.id, -1), { disabled: it.bottom }),
+        act('lock', it.locked ? 'Unlock' : 'Lock', it.locked ? 'lock' : 'unlock', () => toggleLock(it.id), { 'aria-pressed': String(it.locked) })));
+  };
+
   const drawOutline = () => {
+    clearTimeout(outlineTimer); outlineTimer = 0; outlineSince = 0;
     if (!outlineEl || !N.outlineOpen) return;
     const items = N.outlineItems(S.els);
-    if (countEl) countEl.textContent = String(S.els.length);
+    countEl.textContent = String(S.els.length);
     const q = filterText.trim().toLowerCase();
     const shown = q ? items.filter((it) => it.label.toLowerCase().includes(q) || it.kind.toLowerCase().includes(q)) : items;
-    if (!shown.length) {
-      listEl.replaceChildren(h('p', { class: 'note' }, S.els.length ? 'No matching items.' : 'This board is empty.'));
-      return;
+    const key = JSON.stringify([!S.els.length, shown]);
+    if (key !== shownNow) {
+      shownNow = key;
+      const held = listEl.contains(document.activeElement) ? document.activeElement : null, heldRow = held && held.closest('.outline-row'), top = listEl.scrollTop;
+      rows = new Map(shown.map((it) => [it.id, outlineRow(it)]));
+      marked = new Set();
+      listEl.replaceChildren(...(shown.length ? rows.values() : [h('p', { class: 'note' }, S.els.length ? 'No matching items.' : 'This board is empty.')]));
+      listEl.scrollTop = top;
+      const row = heldRow && rows.get(heldRow.dataset.id);
+      if (row) {
+        // Keep the keyboard where it was. A button that is now switched off hands over to its row.
+        const same = row.querySelector('[data-act="' + held.dataset.act + '"]');
+        (same && !same.disabled ? same : row.firstChild).focus();
+      }
     }
-    const idxById = new Map(S.els.map((e, idx) => [e.id, idx]));
-    const lastIdx = S.els.length - 1;
-    listEl.replaceChildren(...shown.map((it) => {
-      const idx = idxById.get(it.id);
-      const selected = S.sel.has(it.id);
-      const pickBtn = h('button', {
-        class: 'outline-pick',
-        'aria-current': selected ? 'true' : null,
-        onclick: () => focusItem(it.id),
-      },
-      h('span', { class: 'mi', icon: it.icon }),
-      h('span', { class: 'ml' }, it.label),
-      it.kind === 'frame' ? h('small', { class: 'gh-meta' }, String(it.count)) : '');
-      const upBtn = h('button', {
-        class: 'plain',
-        'aria-label': 'Bring forward: ' + it.label,
-        'data-tip': 'Bring forward',
-        icon: 'up',
-        disabled: idx >= lastIdx,
-        onclick: (e) => { e.stopPropagation(); moveOrder(it.id, 1); },
-      });
-      const downBtn = h('button', {
-        class: 'plain',
-        'aria-label': 'Send backward: ' + it.label,
-        'data-tip': 'Send backward',
-        icon: 'down',
-        disabled: idx <= 0,
-        onclick: (e) => { e.stopPropagation(); moveOrder(it.id, -1); },
-      });
-      const lockBtn = h('button', {
-        class: 'plain',
-        'aria-label': (it.locked ? 'Unlock: ' : 'Lock: ') + it.label,
-        'data-tip': it.locked ? 'Unlock' : 'Lock',
-        icon: it.locked ? 'lock' : 'unlock',
-        'aria-pressed': String(it.locked),
-        onclick: (e) => { e.stopPropagation(); toggleLock(it.id); },
-      });
-      return h('div', { class: 'outline-row' + (selected ? ' on' : '') + (it.locked ? ' locked' : '') },
-        pickBtn,
-        h('div', { class: 'outline-acts' }, upBtn, downBtn, lockBtn));
-    }));
+    markRows();
+  };
+
+  /** Wait for a pause, so a drag does not redraw the list at every step. Never wait more than a second. */
+  const askOutline = () => {
+    if (!N.outlineOpen) return;
+    const now = Date.now();
+    outlineSince = outlineSince || now;
+    clearTimeout(outlineTimer);
+    outlineTimer = setTimeout(drawOutline, Math.max(0, Math.min(120, outlineSince + 1000 - now)));
   };
 
   N.toggleOutline = (force) => {
@@ -281,8 +308,8 @@
       listEl);
     document.body.append(outlineEl);
 
-    LB.on('els', () => { askMinimap(); drawOutline(); });
-    LB.on('sel', () => { askMinimap(); drawOutline(); });
+    LB.on('els', () => { askMinimap(); askOutline(); });
+    LB.on('sel', () => { askMinimap(); markRows(); });
     LB.on('doc', () => { askMinimap(); drawOutline(); });
     LB.on('view', askMinimap);
     LB.on('theme', askMinimap);
