@@ -74,19 +74,28 @@
   F.esc = esc;
   const r2 = (n) => Math.round(n * 100) / 100;
   F.toSVG = (els, o) => {
-    const b = o.box || F.box(els, o.pad), out = [];
+    const b = o.box || F.box(els, o.pad), out = [], auto = o.theme === 'auto', vars = new Map();
+    const col = (c, role) => {
+      if (!auto) return LB.color(c, role, o.theme);
+      const l = LB.color(c, role, 'light'), d = LB.color(c, role, 'dark');
+      if (!l && !d) return null;
+      if (l === d) return l;
+      const name = '--lb-' + (String(c) + '-' + role).replace(/[^a-z0-9_-]/gi, '');
+      if (!vars.has(name)) vars.set(name, [l || 'none', d || 'none']);
+      return `var(${name})`;
+    };
     for (const el of els) {
       const cx = el.w / 2, cy = el.h / 2, t = LB.hasPoints(el) ? `translate(${r2(el.x)} ${r2(el.y)})` : `translate(${r2(el.x)} ${r2(el.y)})` + (el.angle ? ` rotate(${r2((el.angle * 180) / Math.PI)} ${r2(cx)} ${r2(cy)})` : '');
       const parts = LB.build(el).map((p) => {
         const al = p.alpha != null && p.alpha !== 1 ? ` opacity="${p.alpha}"` : '';
         if (p.k === 'path') {
-          const f = p.fill && LB.color(p.fill[0], p.fill[1], o.theme), s = p.stroke && LB.color(p.stroke[0], p.stroke[1], o.theme);
+          const f = p.fill && col(p.fill[0], p.fill[1]), s = p.stroke && col(p.stroke[0], p.stroke[1]);
           return `<path${p.k2 ? ` transform="scale(${p.k2})"` : ''} d="${p.d}" fill="${esc(f || 'none')}"` + (s ? ` stroke="${esc(s)}" stroke-width="${r2(p.width / (p.k2 || 1))}"` + (p.dash ? ` stroke-dasharray="${p.dash.join(' ')}"` : '') : '') + al + '/>';
         }
         if (p.k === 'text') {
           const anchor = { left: 'start', center: 'middle', right: 'end' }[p.align];
           const lines = p.lines.filter((l) => l.s).map((l) => `<text x="${r2(l.x == null ? p.x : l.x)}" y="${r2(l.y)}" xml:space="preserve">${esc(l.s)}</text>`).join('');
-          return `<g font-family="${esc(LB.FONTS[p.font].css)}" font-size="${p.size}"${p.bold ? ' font-weight="600"' : ''} fill="${esc(LB.color(p.fill[0], p.fill[1], o.theme) || '#000')}" text-anchor="${anchor}"${al}>${lines}</g>`;
+          return `<g font-family="${esc(LB.FONTS[p.font].css)}" font-size="${p.size}"${p.bold ? ' font-weight="600"' : ''} fill="${esc(col(p.fill[0], p.fill[1]) || '#000')}" text-anchor="${anchor}"${al}>${lines}</g>`;
         }
         if (p.k === 'image' && LB.svgImage) return LB.svgImage(p, esc);
         return '';
@@ -94,13 +103,25 @@
       const g = `<g transform="${t}"${el.opacity != null && el.opacity < 100 ? ` opacity="${el.opacity / 100}"` : ''} stroke-linecap="round" stroke-linejoin="round">${parts}</g>`;
       out.push(el.link && /^https?:/i.test(el.link) ? `<a href="${esc(el.link)}" target="_blank">${g}</a>` : g);
     }
-    const bg = o.bg ? `<rect x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="${LB.BG[o.theme]}"/>` : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(b.x)} ${r2(b.y)} ${r2(b.w)} ${r2(b.h)}" width="${r2(b.w)}" height="${r2(b.h)}">${o.meta || ''}${bg}${out.join('')}</svg>`;
+    let bgFill = '';
+    if (o.bg) {
+      if (auto) { vars.set('--lb-bg', [LB.BG.light, LB.BG.dark]); bgFill = 'var(--lb-bg)'; }
+      else bgFill = LB.BG[o.theme];
+    }
+    const bg = o.bg ? `<rect x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="${bgFill}"/>` : '';
+    const style = auto && vars.size ? `<style>:root{${[...vars].map(([k, [l]]) => `${k}:${l}`).join(';')}}@media (prefers-color-scheme:dark){:root{${[...vars].map(([k, [, d]]) => `${k}:${d}`).join(';')}}}</style>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(b.x)} ${r2(b.y)} ${r2(b.w)} ${r2(b.h)}" width="${r2(b.w)}" height="${r2(b.h)}">${o.meta || ''}${style}${bg}${out.join('')}</svg>`;
   };
   const toBlob = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The picture is too big to make. Try a smaller size.'))), 'image/png'));
   F.wrapPng = async (blob) => blob;
   F.exportPNG = async (els, o) => { try { if (LB.picturesReady) await LB.picturesReady(els); let b = await toBlob(F.toCanvas(els, o)); if (o.keep) b = await F.wrapPng(b, els); F.download(b, safeName() + '.png'); say('PNG saved to your downloads'); } catch (e) { say(e.message, true); } };
   F.exportSVG = (els, o) => { F.download(new Blob([F.toSVG(els, { ...o, meta: o.keep ? F.svgMeta(els) : '' })], { type: 'image/svg+xml' }), safeName() + '.svg'); say('SVG saved to your downloads'); };
+  F.copySVG = async (els, o) => {
+    try {
+      await navigator.clipboard.writeText(F.toSVG(els, { ...o, meta: o.keep ? F.svgMeta(els) : '' }));
+      say('SVG copied');
+    } catch (e) { say('The browser blocked copying the SVG. Use Download SVG instead.', true); }
+  };
   F.copyPNG = async (els, o) => {
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': toBlob(F.toCanvas(els, o)) })]);

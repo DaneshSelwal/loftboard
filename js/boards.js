@@ -84,28 +84,89 @@
       } }, h('span', { class: 'pic' }, v.thumb && h('img', { src: v.thumb, alt: '' })), h('span', {}, when(v.at)), h('small', {}, (v.label ? v.label + ', ' : '') + v.count + ' items')))) : h('p', { class: 'note' }, 'No versions of this board yet.'));
   };
 
-  // ---- the list ----
+  // ---- tags & the list ----
+  B.cleanTags = (raw) => [...new Set(String(raw || '').split(',').map((s) => s.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 30)).filter(Boolean))].slice(0, 12);
+  B.setTags = async (id, raw) => {
+    if (id === S.boardId) await S.saveNow();
+    const r = await D.get('boards', id);
+    if (!r) return [];
+    const tags = Array.isArray(raw) ? B.cleanTags(raw.join(',')) : B.cleanTags(raw);
+    await D.put('boards', { ...r, tags });
+    LB.emit('saved');
+    return tags;
+  };
   B.dialog = async (tab) => {
     if (!needDb()) return;
     LB.editor.close(); await S.saveNow();
-    let now = tab || 'boards';
+    let now = tab || 'boards', query = '', activeTag = '';
     const body = h('div'), d = LB.ui.dialog('Boards', body, 'wide');
+    const searchIn = h('input', { type: 'text', class: 'board-search', placeholder: 'Search boards, tags, or text inside...', 'aria-label': 'Search boards' });
+    const segBox = h('div', { style: 'width:230px' });
+    const tagBar = h('div', { class: 'tag-bar', hidden: true });
+    const gridBox = h('div');
+    const topBar = h('div', { class: 'row boards-bar', style: 'margin-bottom:14px;justify-content:space-between;align-items:center;flex-wrap:wrap' },
+      segBox,
+      searchIn,
+      h('button', { class: 'btn main', onclick: async () => { d.close(); await B.create(); } }, 'New board'));
+    body.replaceChildren(topBar, tagBar, gridBox);
+    searchIn.addEventListener('input', () => { query = searchIn.value; draw(); });
+
+    const textOf = (e) => (LB.itemText ? LB.itemText(e) : (e && e.text) || '');
     const draw = async () => {
-      const all = (await D.all('boards')).sort((a, b) => (b.binned || b.updated) - (a.binned || a.updated)), list = all.filter((r) => !!r.binned === (now === 'bin')), act = (label, run) => h('button', { class: 'btn slim', onclick: async () => { await run(); await draw(); } }, label);
-      const card = (r) => {
+      segBox.replaceChildren(LB.ui.segments('Show', [['boards', 'Boards'], ['bin', 'Bin']], now, (v) => { now = v; draw(); }));
+      const all = (await D.all('boards')).sort((a, b) => (b.binned || b.updated) - (a.binned || a.updated));
+      const allTags = [...new Set(all.filter((r) => !r.binned).flatMap((r) => Array.isArray(r.tags) ? r.tags : []))].sort();
+      if (activeTag && !allTags.includes(activeTag)) activeTag = '';
+      if (now === 'boards' && allTags.length) {
+        tagBar.hidden = false;
+        const chip = (label, pressed, run) => h('button', { class: 'tag-chip', 'aria-pressed': String(pressed), onclick: run }, label);
+        tagBar.replaceChildren(chip('All', !activeTag, () => { activeTag = ''; draw(); }), ...allTags.map((t) => chip(t, activeTag === t, () => { activeTag = activeTag === t ? '' : t; draw(); })));
+      } else {
+        tagBar.hidden = true;
+        tagBar.replaceChildren();
+      }
+      const q = query.trim().toLowerCase();
+      const filtered = [];
+      for (const r of all) {
+        if (!!r.binned !== (now === 'bin')) continue;
+        const tags = Array.isArray(r.tags) ? r.tags : [];
+        if (now === 'boards' && activeTag && !tags.includes(activeTag)) continue;
+        let matchSnippet = '';
+        if (q) {
+          const titleMatch = (r.name || '').toLowerCase().includes(q);
+          const tagMatch = tags.some((t) => t.toLowerCase().includes(q));
+          const itemMatch = ((r.doc && r.doc.items) || []).map((e) => textOf(e).replace(/\s+/g, ' ').trim()).find((t) => t && t.toLowerCase().includes(q));
+          if (!titleMatch && !tagMatch && !itemMatch) continue;
+          if (!titleMatch && itemMatch) matchSnippet = itemMatch.slice(0, 70);
+        }
+        filtered.push({ r, tags, matchSnippet });
+      }
+      const act = (label, run) => h('button', { class: 'btn slim', onclick: async () => { await run(); await draw(); } }, label);
+      const card = ({ r, tags, matchSnippet }) => {
         const title = h('span', {}, r.name), box = h('div', { class: 'board-card' + (r.id === S.boardId ? ' open' : '') });
-        const rename = () => {
-          const i = h('input', { type: 'text', 'aria-label': 'Board name', value: r.name, maxlength: 120 }); let done = false;
-          const end = async (ok) => { if (done) return; done = true; if (ok) await B.rename(r.id, i.value); draw(); };
+        const editField = (label, value, placeholder, onSave) => {
+          const i = h('input', { type: 'text', 'aria-label': label, value, placeholder, maxlength: 240 }); let done = false;
+          const end = async (ok) => { if (done) return; done = true; if (ok) await onSave(i.value); draw(); };
           i.addEventListener('keydown', (e) => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
           i.addEventListener('blur', () => end(true)); box.querySelector('.card').after(i); i.focus(); i.select();
         };
-        box.append(h('button', { class: 'card', disabled: now === 'bin', onclick: async () => { d.close(); await B.open(r.id); } }, h('span', { class: 'pic' }, r.thumb ? h('img', { src: r.thumb, alt: '' }) : h('small', {}, 'Empty')), title, h('small', {}, (r.id === S.boardId ? 'Open now, ' : '') + (r.count || 0) + ' items, ' + when(r.binned || r.updated))),
-          h('div', { class: 'row' }, ...(now === 'bin' ? [act('Put back', () => B.restore(r.id)), act('Delete for good', async () => { if (await LB.ui.ask('Delete "' + r.name + '" for good?', 'The board and its earlier versions cannot be brought back.', 'Delete for good')) await B.remove(r.id); })] : [h('button', { class: 'btn slim', onclick: rename }, 'Rename'), act('Copy', () => B.copy(r.id)), act('Delete', async () => { await B.bin(r.id); say('Moved to the bin', { action: { label: 'Undo', run: async () => { await B.restore(r.id); if (d.open) draw(); } } }); })])));
+        const rename = () => editField('Board name', r.name.slice(0, 120), 'Board name', (v) => B.rename(r.id, v));
+        const editTags = () => editField('Board tags', tags.join(', '), 'e.g. work, notes', (v) => B.setTags(r.id, v));
+        box.append(
+          h('button', { class: 'card', disabled: now === 'bin', onclick: async () => { d.close(); await B.open(r.id); } },
+            h('span', { class: 'pic' }, r.thumb ? h('img', { src: r.thumb, alt: '' }) : h('small', {}, 'Empty')),
+            title,
+            h('small', {}, (r.id === S.boardId ? 'Open now, ' : '') + (r.count || 0) + ' items, ' + when(r.binned || r.updated)),
+            matchSnippet ? h('small', { class: 'board-match' }, 'Match: ' + matchSnippet) : ''),
+          now === 'boards' && tags.length ? h('div', { class: 'board-tags' }, tags.map((t) => h('button', { class: 'tag-chip', 'aria-pressed': String(activeTag === t), onclick: () => { activeTag = activeTag === t ? '' : t; draw(); } }, t))) : '',
+          h('div', { class: 'row' }, ...(now === 'bin'
+            ? [act('Put back', () => B.restore(r.id)), act('Delete for good', async () => { if (await LB.ui.ask('Delete "' + r.name + '" for good?', 'The board and its earlier versions cannot be brought back.', 'Delete for good')) await B.remove(r.id); })]
+            : [h('button', { class: 'btn slim', onclick: rename }, 'Rename'), h('button', { class: 'btn slim', onclick: editTags }, 'Tags'), act('Copy', () => B.copy(r.id)), act('Delete', async () => { await B.bin(r.id); say('Moved to the bin', { action: { label: 'Undo', run: async () => { await B.restore(r.id); if (d.open) draw(); } } }); })])));
         return box;
       };
-      body.replaceChildren(h('div', { class: 'row', style: 'margin-bottom:18px;justify-content:space-between' }, h('div', { style: 'width:230px' }, LB.ui.segments('Show', [['boards', 'Boards'], ['bin', 'Bin']], now, (v) => { now = v; draw(); })), h('button', { class: 'btn main', onclick: async () => { d.close(); await B.create(); } }, 'New board')),
-        list.length ? h('div', { class: 'cards wide' }, list.map(card)) : h('p', { class: 'note' }, now === 'bin' ? 'The bin is empty.' : 'No boards yet.'));
+      gridBox.replaceChildren(filtered.length
+        ? h('div', { class: 'cards wide' }, filtered.map(card))
+        : h('p', { class: 'note' }, q || activeTag ? 'No matching boards.' : now === 'bin' ? 'The bin is empty.' : 'No boards yet.'));
     };
     await draw();
   };
@@ -113,6 +174,6 @@
   F.openDoc = async (doc) => { if (!doc || doc.app !== 'loftboard' || !Array.isArray(doc.items)) throw new Error('This is not a Loftboard file.'); await B.create(doc); if (S.els.length) R.fit(); };
   L.push(['boards', 'Boards', () => B.dialog(), { keys: ['mod+b'], icon: 'boards', group: 'File' }],
     ['versions', 'Earlier versions', () => B.versionsDialog(), { icon: 'clock', group: 'File' }]);
-  LB.paletteExtras.push(() => (B.names || []).filter((r) => r.id !== S.boardId).map((r) => ({ label: 'Open board: ' + r.name, icon: 'boards', hint: 'Board', run: () => B.open(r.id) })));
-  LB.on('saved', async () => { if (D.ok) B.names = (await D.all('boards')).filter((r) => !r.binned).map((r) => ({ id: r.id, name: r.name })); });
+  LB.paletteExtras.push(() => (B.names || []).filter((r) => r.id !== S.boardId).map((r) => ({ label: 'Open board: ' + r.name, icon: 'boards', hint: r.tags && r.tags.length ? r.tags.join(', ') : 'Board', search: 'Open board: ' + r.name + (r.tags && r.tags.length ? ' ' + r.tags.join(' ') : ''), run: () => B.open(r.id) })));
+  LB.on('saved', async () => { if (D.ok) B.names = (await D.all('boards')).filter((r) => !r.binned).map((r) => ({ id: r.id, name: r.name, tags: Array.isArray(r.tags) ? r.tags : [] })); });
 })();

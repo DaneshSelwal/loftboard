@@ -69,6 +69,8 @@
     people: '<circle cx="7.500" cy="7" r="2.800"/><path d="M2.500 16c.2-3.200 2.200-4.800 5-4.800s4.800 1.600 5 4.800M13 4.500a2.700 2.700 0 0 1 0 5M14.500 11.500c1.800.5 2.900 2 3 4.500"/>', comment: '<path d="M10 3.500a6.500 6.500 0 1 1-6.500 6.500v6.500H10M7.300 9h5.400M7.300 11.800h3.500"/>',
     keep: '<path d="M7 3.5h6l-.8 5.2 2.8 2.6H5l2.8-2.6zM10 11.3v5.2"/>', style: '<path d="M10 3a7 7 0 1 0 0 14c1.2 0 1.6-.8 1.3-1.7-.4-1.2.3-2.1 1.5-2.1h1.5c1.6 0 2.7-1 2.7-2.9C17 6 14 3 10 3z"/><path d="M6.6 9.6v.1M9 6.5v.1M12.8 7.2v.1" stroke-width="2"/>',
     branch: '<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="14.5" r="2"/><circle cx="14.5" cy="7.5" r="2"/><path d="M6 7.5v5M14.5 9.5c0 2.6-2 3.5-8.5 3.5"/>',
+    minimap: '<rect x="3" y="4" width="14" height="12" rx="1.6"/><rect x="10.2" y="9.5" width="4.8" height="4" rx=".8"/>',
+    outline: '<path d="M7.5 5.5h9M7.5 10h9M7.5 14.5h9"/><circle cx="4.2" cy="5.5" r=".9" fill="currentColor" stroke="none"/><circle cx="4.2" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="4.2" cy="14.5" r=".9" fill="currentColor" stroke="none"/>',
   });
   LB.icon = (name) => `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[name] || ''}</svg>`;
   LB.LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none"><path d="M4 24C10 24 10 9 17 9s6 9 11 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="4.6" cy="24" r="3" fill="#F0B93A"/><circle cx="17" cy="9" r="3" fill="#F0B93A"/><circle cx="27.4" cy="18" r="3" fill="#F0B93A"/></svg>';

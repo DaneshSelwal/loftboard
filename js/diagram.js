@@ -29,7 +29,7 @@
       if (d) { dir = /right|LR/i.test(d[1]) ? 'right' : 'down'; continue; }
       if (mermaid && /^(subgraph|end|style|classDef|class|click|linkStyle|accTitle|accDescr)\b/i.test(line)) { skipped++; continue; }
       if (mermaid) line = line.replace(/--\s+([^|>-][^|>]*?)\s+-->/g, '-->|$1|').replace(/--\s+([^|>-][^|>]*?)\s+---/g, '---|$1|');
-      const parts = line.split(/\s*(<-->|<->|-\.->|-->|==>|->|=>|→|---|--)\s*/);
+      const parts = line.split(/\s*(<-\.->|<-->|<->|-\.->|-\.-|-->|==>|->|=>|→|---|--)\s*/);
       if (parts.length < 3) { if (parts[0]) node(parts[0]); continue; }
       let last = null, label = null;
       if (!mermaid) { const m = /^(.*\S)\s*:\s+(.+)$/.exec(parts[parts.length - 1]); if (m) { parts[parts.length - 1] = m[1]; label = m[2]; } }
@@ -39,7 +39,7 @@
         const ids = (mermaid ? t.split(/\s+&\s+/) : [t]).map(node).filter(Boolean);
         if (last && ids.length) {
           const a = parts[i - 1];
-          for (const p of last) for (const q of ids) edges.push({ a: p, b: q, text: tag || (i === parts.length - 1 && label) || '', dashed: a === '-.->' || (!mermaid && a === '-->'), heads: a.startsWith('<') ? 2 : a === '--' || a === '---' ? 0 : 1 });
+          for (const p of last) for (const q of ids) edges.push({ a: p, b: q, text: tag || (i === parts.length - 1 && label) || '', dashed: a.includes('.') || (!mermaid && a === '-->'), heads: a.startsWith('<') ? 2 : a === '--' || a === '---' || a === '-.-' ? 0 : 1 });
         }
         if (ids.length) last = ids;
       }
@@ -250,9 +250,66 @@
     LB.textDialog(text); return true;
   });
   F.moreTypes = (F.moreTypes || '') + ',.mmd,.mermaid';
+  // ---- Mermaid export ----
+  LB.toMermaid = (els) => {
+    const list = Array.isArray(els) ? els : [];
+    const nodes = list.filter((e) => !LB.hasPoints(e) && !['frame', 'comment', 'image'].includes(e.type));
+    if (!nodes.length) return '';
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const edges = list.filter((e) => e.type === 'line' && e.from && e.to && byId.has(e.from.id) && byId.has(e.to.id));
+    let dx = 0, dy = 0;
+    for (const e of edges) {
+      const a = LB.center(byId.get(e.from.id)), b = LB.center(byId.get(e.to.id));
+      dx += Math.abs(b[0] - a[0]); dy += Math.abs(b[1] - a[1]);
+    }
+    const dir = dx > dy ? 'LR' : 'TD';
+    const sorted = nodes.slice().sort((a, b) => (dir === 'LR' ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+    const ids = new Map(sorted.map((n, i) => [n.id, 'N' + (i + 1)]));
+    const seen = new Set();
+    const clean = (s, fb) => String(s || '').replace(/"/g, "'").replace(/\r?\n/g, '<br/>').trim() || fb;
+    const wrap = (e, label) => {
+      const q = `"${label}"`;
+      if (e.type === 'diamond') return `{${q}}`;
+      if (e.type === 'ellipse') return `((${q}))`;
+      if (e.type === 'pill') return `([${q}])`;
+      if (e.type === 'database') return `[(${q})]`;
+      if (e.type === 'process') return `[[${q}]]`;
+      if (e.type === 'hexagon') return `{{${q}}}`;
+      return `[${q}]`;
+    };
+    const words = (e) => (e.type === 'table' ? (e.cells || []).map((row) => row.filter(Boolean).join(', ')).filter(Boolean).join('\n') : e.text);
+    const def = (e) => {
+      const id = ids.get(e.id);
+      if (seen.has(id)) return id;
+      seen.add(id);
+      return id + wrap(e, clean(words(e), id));
+    };
+    const lines = ['flowchart ' + dir];
+    for (const e of edges) {
+      let a = byId.get(e.from.id), b = byId.get(e.to.id);
+      const atStart = e.startHead !== 'none', atEnd = e.endHead !== 'none', dashed = e.strokeStyle === 'dashed' || e.strokeStyle === 'dotted';
+      if (atStart && !atEnd) [a, b] = [b, a]; // Mermaid arrows always point to the second shape
+      const arrow = atStart && atEnd ? (dashed ? '<-.->' : '<-->') : !atStart && !atEnd ? (dashed ? '-.-' : '---') : dashed ? '-.->' : '-->';
+      const tag = e.text ? String(e.text).replace(/"/g, "'").replace(/\|/g, '/').replace(/\r?\n/g, ' ').trim() : '';
+      lines.push(`  ${def(a)} ${tag ? `${arrow}|"${tag}"|` : arrow} ${def(b)}`);
+    }
+    for (const n of sorted) if (!seen.has(ids.get(n.id))) lines.push('  ' + def(n));
+    return lines.join('\n');
+  };
+  LB.copyMermaid = async (els) => {
+    const text = LB.toMermaid(els || S.els);
+    if (!text) return LB.emit('toast', { text: 'No diagram shapes to export as Mermaid.', bad: true });
+    try {
+      await navigator.clipboard.writeText(text);
+      LB.emit('toast', { text: 'Mermaid copied' });
+    } catch (e) { LB.emit('toast', { text: 'The browser blocked copying Mermaid.', bad: true }); }
+  };
+  LB.exportButtons.push((els) => (LB.toMermaid(els()) ? h('button', { class: 'btn', onclick: () => LB.copyMermaid(els()) }, 'Copy Mermaid') : ''));
+
   L.push(['text-diagram', 'Text to diagram', () => LB.textDialog(), { keys: ['x'], icon: 'textflow', group: 'Diagram' }],
     ['tidy', 'Tidy up the flowchart', LB.tidy, { keys: ['shift+a'], icon: 'tidy', group: 'Diagram', when: () => S.els.some((e) => e.type === 'line' && e.from && e.to) }],
     ['mind-map', 'New mind map', LB.newMind, { keys: ['shift+m'], icon: 'mind', group: 'Diagram' }],
     ['mind-child', 'Add idea below this one', () => addMind(mindSel().id), { show: 'tab', group: 'Diagram', when: () => !!mindSel() }],
-    ['mind-sibling', 'Add idea beside this one', () => { const m = mindSel(); addMind(m.mind.p || m.id, m.mind.p ? m.id : null); }, { show: 'enter', group: 'Diagram', when: () => !!mindSel() }]);
+    ['mind-sibling', 'Add idea beside this one', () => { const m = mindSel(); addMind(m.mind.p || m.id, m.mind.p ? m.id : null); }, { show: 'enter', group: 'Diagram', when: () => !!mindSel() }],
+    ['export-mermaid', 'Copy as Mermaid', () => LB.copyMermaid(S.els), { icon: 'textflow', group: 'File', when: () => !!LB.toMermaid(S.els) }]);
 })();

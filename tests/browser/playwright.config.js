@@ -9,9 +9,9 @@ module.exports = defineConfig({
     ...(process.env.WITH_RELAY ? [{ command: 'npx wrangler dev --port 8787 --ip 127.0.0.1 --var ALLOWED_ORIGINS:http://127.0.0.1:8417 --var JOINS_PER_MINUTE:100000', cwd: '../../relay', url: 'http://127.0.0.1:8787/health', timeout: 60000 }] : []),
   ],
   projects: [
-    { name: 'chromium', testMatch: /(page|saving|github)\.spec\.js/, ...only('chromium') },
-    { name: 'firefox', testMatch: /(page|saving|github)\.spec\.js/, ...only('firefox') },
-    { name: 'webkit', testMatch: /(page|saving|github)\.spec\.js/, ...only('webkit') },
+    { name: 'chromium', testMatch: /(page|saving|github|features)\.spec\.js/, ...only('chromium') },
+    { name: 'firefox', testMatch: /(page|saving|github|features)\.spec\.js/, ...only('firefox') },
+    { name: 'webkit', testMatch: /(page|saving|github|features)\.spec\.js/, ...only('webkit') },
     { name: 'live', testMatch: /live\.spec\.js/, ...only('chromium') },
   ],
 });

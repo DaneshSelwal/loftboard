@@ -73,6 +73,8 @@ js/arrange.js     guides, align, groups, lock
 js/icons.js       icons
 js/sample.js      sample board
 js/files.js       open, save, export, clipboard
+js/saving.js     Saved sign, lasting storage, keep a file up to date
+js/navigate.js   interactive minimap and board outline panel
 js/ui.js          toolbar, side panel, menus, dialogs, shortcuts
 js/main.js        starts everything
 ```
@@ -190,6 +192,14 @@ Changes merge item by item with Loftboard's own small clock-based code, so Yjs w
 - Two people can edit one board, lose connection, reconnect, and lose nothing.
 - A newcomer can run and change the project using only the README.
 
+## Everyday improvements (done)
+
+Chosen for the biggest everyday payoff while keeping Loftboard zero-package, offline, private in the browser, and backwards-compatible with old boards:
+
+1. **Find across all boards, plus board search and tags** — makes large personal board collections easy to organize and lets `Cmd/Ctrl + F` jump straight to matching text inside another board.
+2. **Big-board navigation: interactive Minimap and Outline panel** — keeps you oriented when zoomed into dense diagrams, lets you pan by dragging the minimap, and provides one-click jump, lock/unlock, and reordering for frames and items.
+3. **Easier export: Auto light/dark SVG, Copy SVG, single-frame export, and Mermaid export** — makes SVGs adapt automatically in light/dark READMEs and notes, copies SVG or Mermaid text in one click, and exports a single slide frame without manual selection.
+
 ## Next useful features
 
 Ordered best-first (not built yet):
@@ -198,12 +208,9 @@ Ordered best-first (not built yet):
 2. **Math / LaTeX equations** — lets study, engineering, and teaching boards render crisp formulas directly into SVG instead of pasting screenshots.
 3. **Selection-aware quick actions bar** — puts align, distribute, group, and match-size right beside a multi-selection to cut clicks on large diagrams.
 4. **Reusable linked components** — lets you edit a repeated diagram block or legend item once and update every copy across the board.
-5. **Layers and outline panel** — makes dense 100+ item boards easy to navigate, reorder, lock, or hide by frame, group, or name.
-6. **Mermaid export and sequence/state diagrams** — lets finished diagrams move back into docs, wikis, and pull requests as plain text instead of import-only.
-7. **Board folders, tags, and cross-board search** — keeps large board collections organized and lets you jump straight to any note or label across all boards.
-8. **True vector PDF export** — replaces bitmap-in-PDF pages with sharp, small, selectable-text slide decks once fonts are bundled.
-9. **Custom connector waypoints and edge snapping** — lets you pin manual bends on right-angle arrows so dense architecture diagrams stay tidy after edits.
-10. **Dark-mode-aware SVG export for GitHub READMEs** — embeds a small `prefers-color-scheme` style in exported SVGs so committed diagrams stay readable in both light and dark GitHub themes.
+5. **Sequence and state diagrams in text-to-diagram** — complements the new Mermaid flowchart export with sequence/state syntax.
+6. **True vector PDF export** — replaces bitmap-in-PDF pages with sharp, small, selectable-text slide decks once fonts are bundled.
+7. **Custom connector waypoints and edge snapping** — lets you pin manual bends on right-angle arrows so dense architecture diagrams stay tidy after edits.
 
 ## Choices made along the way
 
@@ -266,3 +273,4 @@ These need a download, a package, a server or a public step, so they were left o
 - 2026-12-25: published on GitHub, with the app live on GitHub Pages. Checked on the live site in Chrome: drawing, reload, every export, a board link, offline use with the connection cut, no console errors, all 19 browser checks. The only thing to fix was a missing icon on the checks page.
 - 2026-12-26: live editing by one link (relay built, not online yet), STUN for direct invites, a Saved sign, lasting storage, saving to a file. Checked on GitHub Actions: strokes, pictures and typed text kept when a tab closes at once, two tabs, a full disk, and two and three browsers editing together with cut connections.
 - 2026-12-30: GitHub private repo open/save, `.loft` + `.svg` single-commit saves, optional autosave, conflict choices, commit history, tightened CSP, and fake GitHub API test suite.
+- 2026-12-31: Added board search, tags, and cross-board Find; interactive minimap and board outline panel; Auto light/dark SVG, Copy SVG, single-frame export, and Mermaid export.
