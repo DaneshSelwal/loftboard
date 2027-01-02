@@ -88,6 +88,19 @@
     is(g.nodes.map((x) => x.text + ':' + x.type), ['Login:rect', 'Valid?:diamond', 'Users:database']);
     is(g.edges.map((e) => [e.text, e.dashed, e.heads]), [['', false, 1], ['yes', true, 1]]);
   });
+  await check('Mermaid export keeps the way every arrow points', () => {
+    const a = box(0, 0, { text: 'One' }), b = box(0, 200, { text: 'Two' });
+    const read = (more) => { const g = LB.parseDiagram(LB.toMermaid([a, b, LB.make('line', { from: { id: a.id }, to: { id: b.id }, ...more })])), name = (id) => g.nodes.find((n) => n.id === id).text; return g.edges.map((e) => [name(e.a), name(e.b), e.dashed, e.heads]); };
+    is(read({ startHead: 'arrow', endHead: 'none' }), [['Two', 'One', false, 1]]);
+    is(read({ startHead: 'arrow', endHead: 'none', strokeStyle: 'dashed' }), [['Two', 'One', true, 1]]);
+    is(read({ startHead: 'none', endHead: 'arrow' }), [['One', 'Two', false, 1]]);
+    is(read({ startHead: 'arrow', endHead: 'arrow', strokeStyle: 'dashed' }), [['One', 'Two', true, 2]]);
+    is(read({ startHead: 'none', endHead: 'none', strokeStyle: 'dotted' }), [['One', 'Two', true, 0]]);
+  });
+  await check('Mermaid export keeps the text of a table', () => {
+    const t = LB.make('table', { x: 0, y: 0, w: 300, h: 80, cells: [['Plan', 'Price'], ['Free', '']], cols: [1, 1] });
+    is(LB.parseDiagram(LB.toMermaid([t])).nodes.map((n) => n.text), ['Plan, Price\nFree']);
+  });
 
   document.getElementById('sum').textContent = bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed';
   document.title = (bad ? 'Failed: ' + bad : 'Passed') + ' - Loftboard checks';
